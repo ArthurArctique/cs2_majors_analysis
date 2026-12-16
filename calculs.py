@@ -1,9 +1,9 @@
 """Une démo -> une table, une ligne par round.
 
 Ce sont les fonctions du notebook notebooks/02_dem_vers_csv.ipynb, où chaque étape est expliquée.
-Règle suivie partout : une ligne ne contient que ce que l'on sait avant le résultat du round.
-    _prec : rounds précédents de la même équipe, sur cette carte      _30s : le round en cours, 30 s après la fin du freeze time
-    rien  : le round en cours, à la fin du freeze time                _T, _CT : l'équipe qui joue ce camp dans ce round
+Règle suivie partout : une ligne ne contient que ce que l'on sait au début du round (fin du freeze time).
+    _prec : rounds précédents de la même équipe, sur cette carte      _T, _CT : l'équipe qui joue ce camp dans ce round
+    rien  : le round en cours, à la fin du freeze time
 """
 import os
 from math import cos, radians, sin
@@ -348,54 +348,6 @@ def en_colonnes(df, suffixe=''):
     return T.join(CT, on='round').select('round', *[f'{x}_{k}{suffixe}' for x in noms for k in ('T', 'CT')])
 
 
-# ---------- Le round à 30 s -------------------------------------------------------------------------------------------
-def a_30s(demo, r, aires, sol, g):
-    """Le round 30 s après la fin du freeze time. Vide si le round est déjà fini ou la bombe déjà posée."""
-    x = r.select('round', 'gel', 'fin', 'pose', t10=pl.col('gel') + 10 * S, t30=pl.col('gel') + 30 * S)
-    x = x.filter((pl.col('fin') > pl.col('t30')) & (pl.col('pose').is_null() | (pl.col('pose') > pl.col('t30'))))
-    tA, tB = pl.col('vers_A'), pl.col('vers_B')
-    temps = aires.select('area_id', 'vers_A', 'vers_B', orientation=(tB - tA) / (tA + tB))             # 1 sur le site A, -1 sur le site B
-    pres = lambda t: (-0.5 * (t / 3) ** 2).exp()                                  # 1 sur le site, 0,6 à 3 s de trajet, presque 0 à 9 s
-
-    def placer(df):
-        ici = [sol(*p)[0] for p in df.select('x', 'y', 'z').iter_rows()]
-        return df.with_columns(area_id=pl.Series(ici, dtype=aires['area_id'].dtype)).join(temps, on='area_id', how='left')
-
-    def vivants(instant):
-        s = demo.snapshots(ticks=x[instant].to_list()).filter(pl.col('health') > 0)
-        return placer(s.join(x.select('round', tick=instant), on='tick')
-                       .select('round', 'steamid', 'x', 'y', 'z', 'has_bomb', 'equipment_value',
-                               vie=pl.col('health') / 100, camp=camp('side')))
-
-    v, T, CT = vivants('t30'), pl.col('camp') == 'T', pl.col('camp') == 'CT'
-    signe = pl.when(T).then(1).otherwise(-1)
-    materiel = lambda c: (pl.col('equipment_value') * pl.col('vie')).filter(c).sum() + 500
-    photo = v.group_by('round').agg(
-        pv_T=100 * pl.col('vie').filter(T).sum(), pv_CT=100 * pl.col('vie').filter(CT).sum(),
-        avantage_numerique=signe.sum(), avantage_materiel=(materiel(T) / materiel(CT)).log(),
-        orientation_T=pl.col('orientation').filter(T).mean(), orientation_CT=pl.col('orientation').filter(CT).mean(),
-        presence_A=(signe * pl.col('vie') * pres(tA)).sum(), presence_B=(signe * pl.col('vie') * pres(tB)).sum())
-
-    # bombe : son porteur, sinon l'endroit où elle est tombée en dernier
-    avant_30s = lambda df: df.join(x.select('round', 't30'), on='round').filter(pl.col('tick') <= pl.col('t30'))
-    au_sol = avant_30s(dans_round(demo.bomb.filter(pl.col('event') == 'drop'), r)).sort('tick')
-    au_sol = placer(au_sol.group_by('round').agg(pl.col('x', 'y', 'z').last())).select('round', au_sol='orientation')
-    bombe = v.filter('has_bomb').group_by('round').agg(porteur=pl.col('orientation').first())
-    rotation = (v.filter(CT).join(vivants('t10'), on=['round', 'steamid'], suffix='_10').group_by('round')
-                 .agg(rotation_CT=(pl.col('orientation') - pl.col('orientation_10')).mean()))
-    lancees = (avant_30s(g.filter(pl.col('camp') == 'T')).join(temps, on='area_id')
-                .group_by('round').agg(pression_grenades_T=(pres(tA) - pres(tB)).sum()))
-    tenue = x.select('round', zone_T=pl.Series([zone_T(demo, t, aires) for t in x['t30']]))
-
-    for t in (bombe, au_sol, rotation, lancees, tenue):
-        photo = photo.join(t, on='round', how='left')
-    photo = photo.with_columns(pl.col('pression_grenades_T').fill_null(0), orientation_bombe=pl.coalesce('porteur', 'au_sol'))
-    indice = pl.mean_horizontal('orientation_T', 'orientation_bombe', (pl.col('presence_A') - pl.col('presence_B')).tanh(),
-                                pl.col('pression_grenades_T').tanh())
-    return (photo.with_columns(indice_attaque_A=indice).drop('porteur', 'au_sol')
-                 .select('round', pl.exclude('round').name.suffix('_30s')))
-
-
 # ---------- De la démo à la table -------------------------------------------------------------------------------------
 def table_rounds(demo, match, major):
     """Une démo -> une table, une ligne par round. `match` : le nom de la rencontre, le même pour toutes ses cartes."""
@@ -416,7 +368,7 @@ def table_rounds(demo, match, major):
     partie3 = partie3.join(en_colonnes(h.select('round', 'camp', 'adr'), '_prec'), on='round')
 
     t = cibles
-    for morceau in (partie1, partie2, partie3, a_30s(demo, r, aires, sol, g)):
+    for morceau in (partie1, partie2, partie3):
         t = t.join(morceau, on='round', how='left')
     valeur = lambda c: pl.col(f'valeur_equip_{c}') + 1000
     t = t.with_columns(log_ratio_equip=(valeur('T') / valeur('CT')).log()).sort('round')

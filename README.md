@@ -1,6 +1,6 @@
 # Des démos CS2 à un CSV, une ligne par round
 
-La pipeline lit un zip de démos de Major (`.dem`) et écrit un seul CSV. Chaque ligne est un round : ce que l'on sait avant le résultat, puis le vainqueur et le site où la bombe est posée.
+La pipeline lit un zip de démos de Major (`.dem`) et écrit un seul CSV. Chaque ligne est un round : uniquement ce que l'on sait **au début du round (fin du freeze time)**, puis le vainqueur et le site où la bombe est posée.
 
 ## Utiliser la pipeline
 
@@ -62,12 +62,19 @@ demos/
 Dans `tous_les_rounds.csv` :
 
 - **À prédire** : `vainqueur` (`T` ou `CT`) et `site` (0 : pas de pose, 1 : A, 2 : B).
-- **Fin des noms** : `_T` et `_CT` pour l'équipe qui joue ce camp, `_prec` pour les rounds précédents de cette équipe sur la même carte, `_30s` pour le round en cours à 30 s. Sans `_prec` ni `_30s`, c'est ce que l'on sait à la fin du freeze time.
+- **Fin des noms** : `_T` et `_CT` pour l'équipe qui joue ce camp, `_prec` pour les rounds précédents de cette équipe sur la même carte. Sans `_prec`, c'est ce que l'on sait à la fin du freeze time (ou le contexte avant le départ du round).
 - **`match`** : toutes les cartes d'un match portent le même nom. Ne jamais les séparer entre entraînement et test.
 - **`jeu`** : `train` ou `test`, selon le réglage `TEST`. Les matchs de test ne servent pas à calculer `defaite_vs_eco` et `awper_comp`.
 - **À retirer avant d'entraîner** : `match`, `major`, `jeu`, `round`, `equipe_T`, `equipe_CT`, `awper_T` et `awper_CT`.
 
-Chaque calcul est expliqué dans [02_dem_vers_csv.ipynb](notebooks/02_dem_vers_csv.ipynb).
+La liste complète et la définition des variables conservées sont dans [VARIABLES.md](VARIABLES.md), et chaque calcul est expliqué dans [02_dem_vers_csv.ipynb](notebooks/02_dem_vers_csv.ipynb).
+
+### Début de round vs 30 s (limite sur `site`)
+
+Une version précédente ajoutait 13 colonnes `_30s` mesurées 30 secondes après la fin du freeze time. Elles ont été retirées pour prédire strictement **dès le début du round**, sans aucune information sur le round en cours ni valeurs manquantes sur les rounds courts.
+
+- **Pour `vainqueur`** : l'économie, l'équipement, l'écart de score, le momentum et l'historique `_prec` fournissent un vrai signal dès la fin du freeze time.
+- **Pour `site`** (`0` / `1` / `2`) : prédire le site de pose avant que les joueurs ne bougent est beaucoup plus difficile, car aucun déplacement, prise de zone ni grenade du round n'est encore observé (le modèle ne dispose pour le site que de la carte, de `preference_A_T` et de l'économie).
 
 ## Relancer
 
@@ -82,6 +89,8 @@ Compter environ 11 s par démo (Mac, 10 cœurs), donc 1 h 30 pour 500 démos, et
 
 | Fichier | Rôle |
 |---|---|
+| `README.md` | Mode d'emploi de la pipeline |
+| `VARIABLES.md` | Liste et définition des variables conservées (début de round) |
 | `pipeline.ipynb` | Lance la pipeline et montre le résultat |
 | `pipeline.py` | Ouvre les archives et traite les matchs |
 | `calculs.py` | Calcule les colonnes d'une démo |
