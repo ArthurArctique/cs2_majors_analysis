@@ -1,0 +1,3 @@
+awpy==3.5.0
+polars==2.2.0
+certifi
