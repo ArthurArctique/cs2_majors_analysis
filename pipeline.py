@@ -1,8 +1,9 @@
-"""Un zip de démos CS2 -> un seul CSV, une ligne par round.
+"""Des démos CS2 -> un seul CSV, une ligne par round.
 
-    python pipeline/pipeline.py demos.zip --major singapour_2026
+    python pipeline.py demos
 
-Le zip contient une archive par match, avec un .dem par carte. Mode d'emploi : pipeline/README.md.
+`demos` : un zip, ou le dossier où il est. Dans le zip, une archive par match ; dans chaque archive, un .dem par carte.
+Mode d'emploi : README.md. Le plus simple est de passer par le notebook pipeline.ipynb.
 Ce fichier s'occupe des archives et du déroulement ; le calcul des colonnes est dans calculs.py.
 """
 import argparse
@@ -12,10 +13,10 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
-from multiprocessing import get_context
+from multiprocessing import active_children, get_context
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory, mkdtemp
-from zipfile import ZipFile, is_zipfile
+from zipfile import BadZipFile, ZipFile, is_zipfile
 
 import polars as pl
 
@@ -25,8 +26,11 @@ import calculs
 MAJORS = {'copenhag': 'copenhague_2024', 'shanghai': 'shanghai_2024', 'austin': 'austin_2025',
           'budapest': 'budapest_2025', 'cologne': 'cologne_2026', 'singap': 'singapour_2026'}
 CARTES = 'ancient|anubis|cache|dust2|inferno|mirage|nuke|overpass|train|vertigo'
+FIN_DU_NOM = rf'(-m\d+)?-({CARTES})(-p\d+)?$'           # mouz-vs-spirit-m3-dust2 -> mouz-vs-spirit
 ARCHIVES = ('.zip', '.rar', '.7z')
-RAPPORT = {'match': pl.String, 'demo': pl.String, 'carte': pl.String, 'rounds': pl.Int64, 'score': pl.String, 'etat': pl.String}
+SORTIE = Path(__file__).resolve().parent / 'sortie'
+RAPPORT = {'match': pl.String, 'demo': pl.String, 'carte': pl.String, 'rounds': pl.Int64, 'score': pl.String, 'etat': pl.String,
+           'fichiers': pl.String}
 
 
 # ---------- Archives ----------
@@ -69,24 +73,52 @@ def sortir_demos(source, noms, dossier):
     return demos
 
 
-def lister_matchs(source, major=None):
-    """Un match = une archive à l'intérieur du zip, ou les .dem en vrac qui ont le même nom avant « -m3-dust2 »."""
+def sans_suffixe(nom):
+    return str(PurePosixPath(nom).with_suffix(''))
+
+
+def plusieurs_matchs(archive):
+    """Vrai si cette archive contient d'autres archives, ou les .dem de plusieurs matchs."""
+    try:
+        noms = lister(archive)
+    except (ValueError, BadZipFile):                       # illisible : le rapport le dira
+        return False
+    debuts = {re.sub(FIN_DU_NOM, '', sans_suffixe(n)) for n in noms if re.search(FIN_DU_NOM, sans_suffixe(n))}
+    return any(n.lower().endswith(ARCHIVES) for n in noms) or len(debuts) > 1
+
+
+def chercher_matchs(source, avant=''):
+    """Donne (nom du match, source, fichiers). Un match = une archive qui contient des .dem, ou les .dem en vrac
+    qui ont le même nom avant « -m3-dust2 ». Dans un dossier, un zip de plusieurs matchs est ouvert à son tour."""
     matchs = {}
     for n in lister(source):
-        nom = str(PurePosixPath(n).with_suffix(''))
-        if n.lower().endswith('.dem'):
-            nom = re.sub(rf'(-m\d+)?-({CARTES})(-p\d+)?$', '', nom)
+        nom, archive = sans_suffixe(n), n.lower().endswith(ARCHIVES)
+        if archive and source.is_dir() and plusieurs_matchs(source / n):
+            yield from chercher_matchs(source / n, f'{avant}{nom}/')
+            continue
+        if not archive:
+            nom = re.sub(FIN_DU_NOM, '', nom)
         matchs.setdefault(nom, []).append(n)
-
-    travail = []
     for nom, fichiers in matchs.items():
+        yield avant + nom, source, fichiers
+
+
+def lister_matchs(source, major=None):
+    """Tous les matchs à traiter. Leur Major est celui de la ville trouvée dans les noms, sinon `major`.
+    Deux sources qui donnent le même nom, comme un zip et un dossier, sont réunies en un seul match."""
+    travail = {}
+    for nom, archive, fichiers in chercher_matchs(source, '' if source.is_dir() else f'{source.stem}/'):
         chemin = f'{source.name}/{nom}'.lower()
         villes = sorted((chemin.rfind(v), v) for v in MAJORS if v in chemin)          # la plus à droite : la plus précise
-        m = major or (MAJORS[villes[-1][1]] if villes else None)
+        m = MAJORS[villes[-1][1]] if villes else major
         if not m:
-            sys.exit(f"Quel Major pour « {nom} » ? Relancer avec --major ({', '.join(MAJORS.values())}).")
-        travail.append({'match': f'{m}/{source.stem}/{nom}', 'major': m, 'source': source, 'fichiers': fichiers})
-    return travail
+            sys.exit(f"Quel Major pour « {nom} » ? Mettre la ville dans le nom du zip, ou préciser le Major "
+                     f"(MAJOR dans le notebook, --major dans le terminal) : {', '.join(MAJORS.values())}.")
+        match = f"{m}/{nom.removeprefix(f'{m}/')}"
+        travail.setdefault(match, {'match': match, 'major': m, 'sources': []})['sources'].append((archive, fichiers))
+    for t in travail.values():
+        t['fichiers'] = ' + '.join(n for _, fichiers in t['sources'] for n in fichiers)
+    return list(travail.values())
 
 
 # ---------- Un match ----------
@@ -104,11 +136,12 @@ def echec(erreur, dossier):
     return f'échec : {texte[:200] or type(erreur).__name__}'
 
 
-def traiter_match(match, major, source, fichiers, dossier):
+def traiter_match(travail, dossier):
     """Extrait les démos d'un match et calcule une table par carte. Une démo illisible n'arrête pas les autres."""
-    cartes = {}
-    for d in sortir_demos(source, fichiers, dossier):
-        cartes.setdefault(re.sub(r'-p\d+$', '', str(d.with_suffix(''))), []).append(d)       # -p1 et -p2 : la même carte
+    match, cartes = travail['match'], {}
+    for source, fichiers in travail['sources']:
+        for d in sortir_demos(source, fichiers, Path(mkdtemp(dir=dossier))):
+            cartes.setdefault(re.sub(r'-p\d+$', '', str(d.with_suffix(''))), []).append(d)   # -p1 et -p2 : la même carte
     if not cartes:
         raise ValueError('aucun .dem dans cette archive')
 
@@ -116,7 +149,7 @@ def traiter_match(match, major, source, fichiers, dossier):
     for parties in cartes.values():
         ligne = {'match': match, 'demo': ' + '.join(d.name for d in parties)}
         try:
-            t = calculs.table_rounds(calculs.ouvrir(parties), match, major)
+            t = calculs.table_rounds(calculs.ouvrir(parties), match, travail['major'])
             score, etat = controler(t)
             ligne |= {'carte': t['carte'][0], 'rounds': t.height, 'score': score, 'etat': etat}
             tables.append(t)
@@ -136,9 +169,9 @@ def isoler(travail):
     """Un processus neuf par match : s'il plante, les autres continuent. Les démos extraites sont effacées à la fin."""
     with TemporaryDirectory() as dossier, ProcessPoolExecutor(1, mp_context=get_context('spawn')) as processus:
         try:
-            return processus.submit(traiter_match, **travail, dossier=Path(dossier)).result()
+            return processus.submit(traiter_match, travail, dossier).result()
         except Exception as e:
-            return [], [{'match': travail['match'], 'demo': ' + '.join(travail['fichiers']), 'etat': echec(e, dossier)}]
+            return [], [{'match': travail['match'], 'demo': travail['fichiers'], 'etat': echec(e, dossier)}]
 
 
 # ---------- Tout le zip ----------
@@ -150,17 +183,18 @@ def traiter_tout(travail, sortie, processus):
     """Traite les matchs, plusieurs à la fois. Chaque match fini est écrit aussitôt : on peut arrêter et reprendre."""
     fichier = sortie / 'rapport.csv'
     rapport = pl.read_csv(fichier, schema=RAPPORT) if fichier.exists() else pl.DataFrame(schema=RAPPORT)
-    echecs = rapport.filter(pl.col('etat').str.starts_with('échec'))['match']
-    finis = {m for m in set(rapport['match']) - set(echecs) if csv_du_match(sortie, m).exists()}
-    a_faire = [t for t in travail if t['match'] not in finis]
-    print(f'{len(travail)} matchs, dont {len(travail) - len(a_faire)} déjà traités')
+    echecs = set(rapport.filter(pl.col('etat').str.starts_with('échec'))['match'])
+    finis = {x for x in rapport.select('match', 'fichiers').iter_rows() if x[0] not in echecs and csv_du_match(sortie, x[0]).exists()}
+    a_faire = [t for t in travail if (t['match'], t['fichiers']) not in finis]      # une carte ajoutée à un match le fait refaire
+    print(f'{len(travail)} match(s), dont {len(travail) - len(a_faire)} déjà traité(s)')
 
     debut = time.time()
     with ThreadPoolExecutor(processus) as fils:
-        en_cours = {fils.submit(isoler, t): t['match'] for t in a_faire}
+        en_cours = {fils.submit(isoler, t): t for t in a_faire}
         try:
             for i, f in enumerate(as_completed(en_cours), 1):
-                match, (tables, lignes) = en_cours[f], f.result()
+                match, (tables, lignes) = en_cours[f]['match'], f.result()
+                lignes = [x | {'fichiers': en_cours[f]['fichiers']} for x in lignes]
                 if tables:
                     pl.concat(tables, how='vertical_relaxed').write_csv(csv_du_match(sortie, match))
                 rapport = pl.concat([rapport.filter(pl.col('match') != match), pl.DataFrame(lignes, schema=RAPPORT)]).sort('match', 'demo')
@@ -172,48 +206,59 @@ def traiter_tout(travail, sortie, processus):
                     if x['etat'] != 'ok':
                         print(f"      {x['demo']} : {x['etat']}")
         except KeyboardInterrupt:
-            fils.shutdown(cancel_futures=True)
-            sys.exit('Arrêté. La même commande reprendra où elle en était.')
+            fils.shutdown(wait=False, cancel_futures=True)
+            for p in active_children():                    # sinon, un notebook attendrait la fin des matchs en cours
+                p.terminate()
+            sys.exit('Arrêté. Relancer reprendra où on en était.')
     return rapport
 
 
-def main():
-    o = argparse.ArgumentParser(description='Un zip de démos CS2 -> un seul CSV, une ligne par round.')
-    o.add_argument('source', type=Path, help='zip de démos (ou dossier)')
-    o.add_argument('--major', choices=MAJORS.values(), help='inutile si la ville est dans le nom du zip ou des archives')
-    o.add_argument('--test', nargs='+', default=[], metavar='TEXTE', help='matchs gardés pour le test : un Major ou un morceau de leur nom')
-    o.add_argument('--processus', type=int, default=3, help='nombre de matchs traités en même temps (3 par défaut)')
-    o.add_argument('--sortie', type=Path, default=Path(__file__).parent / 'sortie', help='dossier des résultats (pipeline/sortie par défaut)')
-    o = o.parse_args()
-
-    sys.stdout.reconfigure(line_buffering=True, errors='replace')
-    if not o.source.exists():
-        sys.exit(f'{o.source} est introuvable.')
+def lancer(source, major=None, test=(), processus=3, sortie=SORTIE):
+    """Toute la pipeline : écrit les CSV dans le dossier `sortie` et renvoie la table de tous les rounds."""
+    source, sortie = Path(source).expanduser(), Path(sortie).expanduser()
+    test = [test] if isinstance(test, str) else list(test)
+    if major and major not in MAJORS.values():
+        sys.exit(f"Major inconnu : {major}. Choisir parmi {', '.join(MAJORS.values())}.")
+    if not source.exists():
+        sys.exit(f'{source} est introuvable. Donner le dossier où se trouve le zip de démos, ou le chemin du zip.')
     try:
-        travail = lister_matchs(o.source.resolve(), o.major)
-    except ValueError as e:
-        sys.exit(f'{o.source.name} : {e}')
+        travail = lister_matchs(source.resolve(), major)
+    except (ValueError, BadZipFile) as e:
+        sys.exit(f'{source.name} : {e}')
     if not travail:
-        sys.exit(f'Aucune démo ni archive dans {o.source.name}.')
-    (o.sortie / 'par_match').mkdir(parents=True, exist_ok=True)
+        sys.exit(f'Aucune démo ni archive dans {source}.')
+    (sortie / 'par_match').mkdir(parents=True, exist_ok=True)
     calculs.NavMesh('de_dust2'), calculs.Callouts('de_dust2')          # une seule fois, avant les autres processus : télécharge les cartes
-    rapport = traiter_tout(travail, o.sortie, o.processus)
+    rapport = traiter_tout(travail, sortie, processus)
 
-    fichiers = sorted((o.sortie / 'par_match').glob('*.csv'))
+    fichiers = sorted((sortie / 'par_match').glob('*.csv'))
     if not fichiers:
-        sys.exit(f"Aucun round lu. Les raisons sont dans {o.sortie / 'rapport.csv'}.")
-    d = calculs.assembler(fichiers, o.test)
-    d.write_csv(o.sortie / 'tous_les_rounds.csv')
+        sys.exit(f'Aucun round lu. Les raisons sont dans {sortie.name}/rapport.csv.')
+    d = calculs.assembler(fichiers, test)
+    d.write_csv(sortie / 'tous_les_rounds.csv')
 
-    print(f"\n{o.sortie / 'tous_les_rounds.csv'} : {d.height} rounds, {d.n_unique(['match', 'carte'])} cartes, {d['match'].n_unique()} matchs")
-    if o.test:
-        print(f"Jeu de test : {d.filter(pl.col('jeu') == 'test')['match'].n_unique()} matchs")
+    print(f"\n{sortie.name}/tous_les_rounds.csv : {d.height} rounds, {d.n_unique(['match', 'carte'])} carte(s), {d['match'].n_unique()} match(s)")
+    if test:
+        print(f"Jeu de test : {d.filter(pl.col('jeu') == 'test')['match'].n_unique()} match(s)")
     for etat in ('échec', 'à vérifier'):
         n = rapport['etat'].str.starts_with(etat).sum()
         if n:
-            print(f'{n} démo(s) « {etat} » : voir rapport.csv')
+            print(f'{n} démo(s) « {etat} » : voir {sortie.name}/rapport.csv')
     if d.height < rapport['rounds'].sum():
         print(f"{rapport['rounds'].sum() - d.height} rounds en double retirés : la même démo est dans deux archives")
+    return d
+
+
+def main():
+    o = argparse.ArgumentParser(description='Des démos CS2 -> un seul CSV, une ligne par round.')
+    o.add_argument('source', help='zip de démos, ou dossier')
+    o.add_argument('--major', help='Major des démos dont le zip, le dossier ou l\'archive ne donne pas la ville')
+    o.add_argument('--test', nargs='+', default=[], metavar='TEXTE', help='matchs gardés pour le test : un Major ou un morceau de leur nom')
+    o.add_argument('--processus', type=int, default=3, help='nombre de matchs traités en même temps (3 par défaut)')
+    o.add_argument('--sortie', default=SORTIE, help='dossier des résultats (sortie/ par défaut)')
+    o = o.parse_args()
+    sys.stdout.reconfigure(line_buffering=True, errors='replace')
+    lancer(o.source, o.major, o.test, o.processus, o.sortie)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,9 @@
 # Les démos restent hors du dépôt
+demos/
+*.dem
 *.zip
 *.rar
 *.7z
 
 __pycache__/
+.ipynb_checkpoints/

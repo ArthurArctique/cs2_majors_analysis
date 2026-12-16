@@ -1,6 +1,6 @@
 """Une démo -> une table, une ligne par round.
 
-Ce sont les fonctions du notebook 02_dem_vers_csv.ipynb, où chaque étape est expliquée.
+Ce sont les fonctions du notebook notebooks/02_dem_vers_csv.ipynb, où chaque étape est expliquée.
 Règle suivie partout : une ligne ne contient que ce que l'on sait avant le résultat du round.
     _prec : rounds précédents de la même équipe, sur cette carte      _30s : le round en cours, 30 s après la fin du freeze time
     rien  : le round en cours, à la fin du freeze time                _T, _CT : l'équipe qui joue ce camp dans ce round
@@ -17,7 +17,7 @@ from awpy import Demo, NavMesh
 from awpy.callouts import Callouts
 from awpy.map_control import map_control_at
 
-TOP10 = Path(__file__).resolve().parents[1] / 'donnees_externes' / 'top10_valve.csv'
+TOP10 = Path(__file__).resolve().parent / 'donnees_externes' / 'top10_valve.csv'
 S = 64                                                    # ticks par seconde
 
 camp = lambda col: pl.col(col).replace_strict({'terrorist': 'T', 'counter-terrorist': 'CT'}, default=None, return_dtype=pl.String)
