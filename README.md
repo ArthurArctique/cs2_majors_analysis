@@ -1,8 +1,13 @@
-# Des démos CS2 à un CSV, une ligne par round
+# Des démos CS2 aux données d'entraînement
 
-La pipeline lit un zip de démos de Major (`.dem`) et écrit un seul CSV. Chaque ligne est un round : uniquement ce que l'on sait **au début du round (fin du freeze time)**, puis le vainqueur et le site où la bombe est posée.
+Le dépôt propose deux pipelines à partir des mêmes démos de Major (`.dem`), selon le type de modèle :
 
-## Utiliser la pipeline
+| Mode | Notebook | Terminal | Format de sortie | Usage |
+|---|---|---|---|---|
+| **Début du round** | [pipeline.ipynb](pipeline.ipynb) | `python pipeline.py demos` | `sortie/tous_les_rounds.csv` (**1 ligne = 1 round**, état à la fin du freeze time) | Modèles tabulaires R (`glm`, `glmnet`, `randomForest`, `gbm`, `nnet`) |
+| **Temporel (1 ligne/s)** | [pipeline_temporel.ipynb](pipeline_temporel.ipynb) | `python pipeline_temporel.py demos` | `sortie_temporel/toutes_les_secondes.parquet` + `.csv` + `_10s.csv` (**1 ligne = 1 seconde**) | Réseau récurrent PyTorch (**GRU**) et comparaison temporelle dans R |
+
+## Utiliser une pipeline
 
 Il faut Python 3.11 ou plus récent.
 
@@ -13,15 +18,14 @@ Il faut Python 3.11 ou plus récent.
    ```
 
 2. Créer un dossier `demos` dans le dépôt et y mettre le zip de démos, **sans le dézipper**. Git ignore ce dossier : les démos ne partent pas sur GitHub.
-3. Ouvrir [pipeline.ipynb](pipeline.ipynb) et tout exécuter.
-
-Le résultat est `sortie/tous_les_rounds.csv`.
+3. Ouvrir [pipeline.ipynb](pipeline.ipynb) (version début du round) ou [pipeline_temporel.ipynb](pipeline_temporel.ipynb) (version temporelle 1 ligne/s) et tout exécuter.
 
 **Sans notebook**, dans un terminal ouvert dans le dépôt :
 
 ```bash
 pip install -r requirements.txt
-python pipeline.py demos
+python pipeline.py demos             # version début de round -> sortie/
+python pipeline_temporel.py demos    # version temporelle    -> sortie_temporel/
 ```
 
 ## Ranger les démos
@@ -48,8 +52,10 @@ demos/
 | `SOURCE` | premier argument | Le dossier des démos, ou le chemin d'un zip |
 | `MAJOR` | `--major` | Le Major des démos sans nom de ville : `copenhague_2024`, `shanghai_2024`, `austin_2025`, `budapest_2025`, `cologne_2026` ou `singapour_2026` |
 | `TEST` | `--test` | Les matchs gardés pour le test : un Major, ou un morceau du nom d'un match |
+| `PAS` | `--pas` | *(temporel uniquement)* Pas en secondes entre deux lignes, `1` par défaut |
 | `PROCESSUS` | `--processus` | Nombre de matchs traités en même temps, 3 par défaut |
-| | `--sortie` | Le dossier des résultats, `sortie` par défaut |
+| | `--sortie` | Le dossier des résultats (`sortie` ou `sortie_temporel` par défaut) |
+| `ECRIRE_CSV` | `--sans-csv` | *(temporel uniquement)* Écrit aussi les CSV 1 s et 10 s (`True` par défaut) |
 
 ## Résultats
 
@@ -76,6 +82,19 @@ Une version précédente ajoutait 13 colonnes `_30s` mesurées 30 secondes aprè
 - **Pour `vainqueur`** : l'économie, l'équipement, l'écart de score, le momentum et l'historique `_prec` fournissent un vrai signal dès la fin du freeze time.
 - **Pour `site`** (`0` / `1` / `2`) : prédire le site de pose avant que les joueurs ne bougent est beaucoup plus difficile, car aucun déplacement, prise de zone ni grenade du round n'est encore observé (le modèle ne dispose pour le site que de la carte, de `preference_A_T` et de l'économie).
 
+## Résultats (version temporelle `sortie_temporel/`)
+
+| Dans `sortie_temporel/` | Contenu |
+|---|---|
+| `toutes_les_secondes.parquet` | Le jeu complet (1 ligne/s, compact et rapide à charger dans PyTorch) |
+| `toutes_les_secondes.csv` | Le même jeu en CSV |
+| `toutes_les_secondes_10s.csv` | Sous-échantillon à 1 ligne toutes les 10 s (prêt pour R : `glmnet`, `randomForest`, `gbm`) |
+| `rapport.csv` | Une ligne par démo : score, rounds, secondes, et état |
+| `par_match/` | Un Parquet par match, réutilisé en cas de reprise |
+
+- **Cibles et masque** : `vainqueur` / `T_gagne` (0/1) et `site` (0/1/2). La colonne `avant_pose` (`1` avant la pose, `0` à partir de la pose) sert de masque pour entraîner la prédiction du `site` (ne jamais la passer en entrée).
+- **Description complète** : [VARIABLES_TEMPOREL.md](VARIABLES_TEMPOREL.md).
+
 ## Relancer
 
 - **Après un arrêt** : la pipeline reprend où elle en était et retente les échecs.
@@ -89,11 +108,15 @@ Compter environ 11 s par démo (Mac, 10 cœurs), donc 1 h 30 pour 500 démos, et
 
 | Fichier | Rôle |
 |---|---|
-| `README.md` | Mode d'emploi de la pipeline |
-| `VARIABLES.md` | Liste et définition des variables conservées (début de round) |
-| `pipeline.ipynb` | Lance la pipeline et montre le résultat |
-| `pipeline.py` | Ouvre les archives et traite les matchs |
-| `calculs.py` | Calcule les colonnes d'une démo |
+| `README.md` | Mode d'emploi des deux pipelines |
+| `VARIABLES.md` | Liste et définition des variables début de round |
+| `VARIABLES_TEMPOREL.md` | Liste et définition des variables temporelles (1 ligne/s) |
+| `pipeline.ipynb` | Lance la pipeline début de round |
+| `pipeline.py` | Ouvre les archives et traite les matchs (début de round) |
+| `calculs.py` | Calcule les colonnes début de round d'une démo |
+| `pipeline_temporel.ipynb` | Lance la pipeline temporelle (1 ligne/s) + modèles GRU / R |
+| `pipeline_temporel.py` | Pipeline temporelle parallèle (Parquet + CSV 1 s et 10 s) |
+| `calculs_temporel.py` | Calcule la table seconde par seconde d'une démo (projection NavMesh vectorisée) |
 | `notebooks/02_dem_vers_csv.ipynb` | Les mêmes calculs, expliqués pas à pas sur une démo |
 | `donnees_externes/top10_valve.csv` | Le top 10 du classement Valve avant chaque Major (il n'existe pas pour Copenhague 2024) |
 | `donnees_rounds/` | Un exemple de résultat, pour une démo |

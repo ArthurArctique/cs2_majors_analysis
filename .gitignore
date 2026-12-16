@@ -1,5 +1,7 @@
-# Les démos restent hors du dépôt
+# Les démos et sorties lourdes restent hors du dépôt
 demos/
+sortie/
+sortie_temporel/
 *.dem
 *.zip
 *.rar
