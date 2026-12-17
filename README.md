@@ -33,6 +33,8 @@ python temporel/pipeline_temporel.py --destination dossier_des_csv --test cologn
 python un_round_une_ligne/pipeline_rounds.py demos
 ```
 
+Dans les deux cas, une barre de progression donne le nombre de matchs finis, le temps écoulé et le temps restant. Les démos qui posent problème s'affichent au-dessus.
+
 ## Les démos
 
 ### Depuis Kaggle

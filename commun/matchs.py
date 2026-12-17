@@ -10,7 +10,7 @@ import ssl
 import subprocess
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 from http.client import HTTPException
 from multiprocessing import active_children, get_context
 from pathlib import Path, PurePosixPath
@@ -21,6 +21,7 @@ from zipfile import BadZipFile, ZipFile, is_zipfile
 
 import certifi
 import polars as pl
+from tqdm import tqdm
 
 import calculs
 
@@ -259,24 +260,28 @@ def traiter_tout(travail, sortie, calculer, processus, format):
     if octets:
         print(f'{octets / 1e9:.0f} Go à télécharger, effacés au fur et à mesure')
 
-    debut = time.time()
-    with ThreadPoolExecutor(processus) as fils:
+    barre = tqdm(total=len(travail), initial=len(travail) - len(a_faire), desc='Matchs', unit='match',
+                 smoothing=0, file=sys.stdout)                         # smoothing=0 : temps restant d'après la vitesse moyenne
+    with ThreadPoolExecutor(processus) as fils, barre:
         en_cours = {fils.submit(isoler, t, calculer): t for t in a_faire}
+        attendus = set(en_cours)
         try:
-            for i, f in enumerate(as_completed(en_cours), 1):
-                match, (tables, lignes) = en_cours[f]['match'], f.result()
-                lignes = [x | {'fichiers': en_cours[f]['fichiers']} for x in lignes]
-                if tables:
-                    t, cible = pl.concat(tables, how='vertical_relaxed'), table_du_match(sortie, match, format)
-                    t.write_csv(cible) if format == '.csv' else t.write_parquet(cible)
-                rapport = pl.concat([rapport.filter(pl.col('match') != match), pl.DataFrame(lignes, schema=RAPPORT)]).sort('match', 'demo')
-                rapport.write_csv(fichier)
-                reste = (time.time() - debut) / i * (len(a_faire) - i) / 60
-                print(f"[{i}/{len(a_faire)}] {match} : {len(tables)} carte(s), {sum(x.get('rounds') or 0 for x in lignes)} rounds",
-                      f'(reste {reste:.0f} min)' if i >= processus else '')          # avant, l'estimation est trop haute
-                for x in lignes:
-                    if x['etat'] != 'ok':
-                        print(f"      {x['demo']} : {x['etat']}")
+            while attendus:
+                termines, attendus = wait(attendus, timeout=1, return_when=FIRST_COMPLETED)
+                for f in termines:
+                    travail_fini, (tables, lignes) = en_cours[f], f.result()
+                    match = travail_fini['match']
+                    lignes = [x | {'fichiers': travail_fini['fichiers']} for x in lignes]
+                    if tables:
+                        t, cible = pl.concat(tables, how='vertical_relaxed'), table_du_match(sortie, match, format)
+                        t.write_csv(cible) if format == '.csv' else t.write_parquet(cible)
+                    rapport = pl.concat([rapport.filter(pl.col('match') != match), pl.DataFrame(lignes, schema=RAPPORT)]).sort('match', 'demo')
+                    rapport.write_csv(fichier)
+                    for x in lignes:
+                        if x['etat'] != 'ok':
+                            barre.write(f"{travail_fini['major']}, {x['demo']} : {x['etat']}")
+                    barre.update()
+                barre.refresh()                                       # chaque seconde : le temps avance aussi entre deux matchs
         except KeyboardInterrupt:
             fils.shutdown(wait=False, cancel_futures=True)
             for p in active_children():                    # sinon, un notebook attendrait la fin des matchs en cours
