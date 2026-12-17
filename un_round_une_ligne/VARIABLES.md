@@ -1,6 +1,6 @@
 # Variables conservées : une ligne = un round (début du round)
 
-[calculs.py](calculs.py) et le notebook [02_dem_vers_csv.ipynb](notebooks/02_dem_vers_csv.ipynb) calculent ces colonnes à partir d'un `.dem` via `awpy` 3.5.0.
+[calculs_rounds.py](calculs_rounds.py) et le notebook [02_dem_vers_csv.ipynb](02_dem_vers_csv.ipynb) calculent ces colonnes à partir d'un `.dem` via `awpy` 3.5.0.
 
 **La règle.** Une ligne ne contient que ce que l'on sait **au début du round, à la fin du freeze time ($t = 0\text{ s}$)**. Les grenades, les kills, les dégâts ou l'argent gagné du round entier ne se connaissent qu'à la fin : on les mesure donc uniquement sur les rounds précédents.
 
@@ -54,7 +54,7 @@ Quand on prédit l'une, l'autre ne doit pas servir d'entrée.
 
 | `type_achat` | Valeur de l'équipement de l'équipe |
 |---|---|
-| `pistol` | Premier round de chaque mi-temps |
+| `pistol` | Premier round de chaque mi-temps (rounds 1 et 13) |
 | `full_eco` | Moins de 5 000 $ |
 | `eco` | De 5 000 à 10 000 $ |
 | `force` | De 10 000 à 20 000 $ |
@@ -95,7 +95,7 @@ Quand on prédit l'une, l'autre ne doit pas servir d'entrée.
 
 - **AWPer** : le joueur qui a le plus souvent une AWP à la fin du freeze time. Son nom est dans `awper_T` et `awper_CT`.
 - **Rating** : HLTV ne publie pas la formule du 3.0. Le notebook reprend celle du projet [cs2-stats](https://github.com/SamGu-NRX/cs2-stats), à 0,11 près en moyenne sur la démo de test.
-- **Top 10** : dernier [classement de Valve](https://github.com/ValveSoftware/counter-strike_regional_standings) avant chaque Major, dans `donnees_externes/top10_valve.csv`. Il n'existe pas pour Copenhague 2024.
+- **Top 10** : dernier [classement de Valve](https://github.com/ValveSoftware/counter-strike_regional_standings) avant chaque Major, dans [top10_valve.csv](../commun/top10_valve.csv). Il n'existe pas pour Copenhague 2024.
 
 ### Contrôle de la carte
 
