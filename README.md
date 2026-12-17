@@ -5,9 +5,9 @@
 | | [un_round_une_ligne](un_round_une_ligne) | [temporel](temporel) |
 |---|---|---|
 | **Une ligne** | un round, vu à la fin du freeze time | 5 secondes d'un round |
-| **Résultat** | un seul CSV | un CSV par match, équipes anonymisées |
+| **Résultat** | un seul CSV et un Parquet | un CSV par match et un Parquet, équipes anonymisées |
 | **Pour** | les modèles simples dans R | le GRU dans PyTorch, et les modèles simples dans R |
-| **Démos** | un dossier, un zip ou un lien Kaggle | les trois jeux Kaggle du projet, ou comme à gauche |
+| **Démos** | les trois jeux Kaggle du projet, ou un dossier / zip / autre lien | les trois jeux Kaggle du projet, ou un dossier / zip / autre lien |
 | **À lancer** | [pipeline_rounds.ipynb](un_round_une_ligne/pipeline_rounds.ipynb) | [pipeline_temporel.ipynb](temporel/pipeline_temporel.ipynb) |
 | **Explications** | [VARIABLES.md](un_round_une_ligne/VARIABLES.md), et chaque calcul dans [02_dem_vers_csv.ipynb](un_round_une_ligne/02_dem_vers_csv.ipynb) | [VARIABLES.md](temporel/VARIABLES.md) : temporalité, variables ajoutées et recodées |
 
@@ -30,7 +30,7 @@ Il faut Python 3.11 ou plus récent.
 ```bash
 pip install -r requirements.txt
 python temporel/pipeline_temporel.py --destination dossier_des_csv --test cologne_2026 singapour_2026
-python un_round_une_ligne/pipeline_rounds.py demos
+python un_round_une_ligne/pipeline_rounds.py --destination dossier_des_csv --test cologne_2026 singapour_2026
 ```
 
 Dans les deux cas, une barre de progression donne le nombre de matchs finis, le temps écoulé et le temps restant. Les démos qui posent problème s'affichent au-dessus.
@@ -39,7 +39,7 @@ Dans les deux cas, une barre de progression donne le nombre de matchs finis, le 
 
 ### Depuis Kaggle
 
-La version temporelle prend toute seule les trois jeux du projet :
+Les deux versions prennent toutes seules les trois jeux du projet par défaut :
 
 - [projet-st11-stage3](https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3) : le stage 3 de cinq Majors (304 démos, 137 Go)
 - [projet-st11](https://www.kaggle.com/datasets/malekbennabi/projet-st11) : leurs playoffs (94 démos, 44 Go)
@@ -47,7 +47,7 @@ La version temporelle prend toute seule les trois jeux du projet :
 
 Pas besoin de compte. Les démos sont téléchargées un match à la fois, puis effacées : il suffit de 3 Go libres par match en cours.
 
-Pour la version « un round = une ligne », donner les liens à la place du dossier :
+Pour passer un autre lien Kaggle ou un dossier local à la place :
 
 ```bash
 python un_round_une_ligne/pipeline_rounds.py https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3
@@ -77,23 +77,24 @@ demos/
 
 | Notebook | Terminal | Rôle |
 |---|---|---|
-| `SOURCE` | premier argument | Un dossier, un zip ou un lien Kaggle. On peut en donner plusieurs |
+| `SOURCE` | premier argument | Les trois jeux Kaggle du projet par défaut (`None` dans le notebook, aucun argument dans le terminal). Sinon un dossier, un zip ou un autre lien Kaggle (plusieurs possibles) |
 | `MAJOR` | `--major` | Le Major des démos sans nom de ville : `copenhague_2024`, `shanghai_2024`, `austin_2025`, `budapest_2025`, `cologne_2026` ou `singapour_2026` |
 | `TEST` | `--test` | Les matchs gardés pour le test : un Major, ou un morceau du nom d'un match |
 | `PROCESSUS` | `--processus` | Nombre de matchs traités en même temps, 3 par défaut |
 | `PAS` | `--pas` | *Temporel* : secondes entre deux lignes, 5 par défaut |
-| `DESTINATION` | `--destination` | *Temporel* : où écrire les CSV, par exemple un disque externe |
+| `DESTINATION` | `--destination` | Où écrire les fichiers finaux (CSV et Parquet), par exemple sur un disque externe |
 | | `--sortie` | Le dossier de travail, `sortie` par défaut |
 
 ## Résultats
 
 Git ignore tous les dossiers `sortie` : les données ne partent pas sur GitHub.
 
-| Un round = une ligne, dans `un_round_une_ligne/sortie/` | Contenu |
+| Un round = une ligne | Contenu |
 |---|---|
-| `tous_les_rounds.csv` | Le fichier pour les modèles |
-| `rapport.csv` | Une ligne par démo : score, nombre de rounds, et `ok`, `incomplet`, `à vérifier` ou `échec` avec la raison |
-| `par_match/` | Un CSV par match, réutilisé si on relance |
+| `tous_les_rounds.csv` | Le fichier pour R ou Excel, dans `DESTINATION` (`un_round_une_ligne/sortie/` par défaut) |
+| `tous_les_rounds.parquet` | Les mêmes lignes, plus rapides à ouvrir dans Python, dans `DESTINATION` |
+| `un_round_une_ligne/sortie/rapport.csv` | Une ligne par démo : score, nombre de rounds, et `ok`, `incomplet`, `à vérifier` ou `échec` avec la raison |
+| `un_round_une_ligne/sortie/par_match/` | Un CSV par match, réutilisé si on relance |
 
 | Temporel | Contenu |
 |---|---|
