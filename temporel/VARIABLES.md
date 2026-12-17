@@ -13,12 +13,12 @@ Le code est dans [calculs_temporel.py](calculs_temporel.py). Pour lancer la pipe
 
 | | |
 |---|---|
-| Matchs | 166 |
-| Cartes | 297 |
-| Rounds | 6 406 |
-| Lignes | 121 347 (19 par round en moyenne) |
+| Matchs | 201 |
+| Cartes | 387 |
+| Rounds | 8 393 |
+| Lignes | 159 131 (19 par round en moyenne) |
 | Victoires des T | 48 % des rounds |
-| Site de pose | aucun 47 %, A 26 %, B 26 % |
+| Site de pose | aucun 47 %, A 27 %, B 26 % |
 
 ## 2. Comment fonctionne la temporalité
 
@@ -64,15 +64,15 @@ Les T avancent vers A : `orientation_T` passe de -0,18 à 0,77. À 45 s, ils ont
 
 ## 3. Comment les données ont été faites
 
-1. **Les démos** viennent de deux jeux Kaggle : [projet-st11-stage3](https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3) (le stage 3 de cinq Majors, 33 matchs chacun, sans les playoffs) et [cs2-exemple](https://www.kaggle.com/datasets/malekbennabi/cs2-exemple) (une carte de Singapour 2026). La pipeline télécharge un match, calcule sa table, efface les démos et passe au suivant.
+1. **Les démos** viennent de trois jeux Kaggle : [projet-st11-stage3](https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3) (le stage 3 de cinq Majors, 33 matchs chacun), [projet-st11](https://www.kaggle.com/datasets/malekbennabi/projet-st11) (leurs playoffs, 7 matchs chacun) et [cs2-exemple](https://www.kaggle.com/datasets/malekbennabi/cs2-exemple) (une carte de Singapour 2026). La pipeline télécharge un match, calcule sa table, efface les démos et passe au suivant.
 2. **Les rounds** : pour chacun, le début, la fin, le vainqueur et le site de pose. Les rounds au couteau ne comptent pas. Une carte enregistrée en deux fichiers, ou relancée par le serveur en plein match, est recollée.
 3. **La grille** : une ligne toutes les 5 s de chaque round. À cet instant, on lit la position, la vie et l'équipement des dix joueurs, et l'endroit où est la bombe. S'il manque dans l'enregistrement, on prend le précédent, 1/64 s plus tôt.
 4. **Les distances** : elles sont en secondes de trajet à pied, et non à vol d'oiseau. awpy découpe chaque carte en petites aires où l'on peut marcher et donne le temps pour aller de chacune au centre des sites A et B.
 5. **Les événements** (dégâts, kills, grenades, aveuglements) sont additionnés du début du round jusqu'à chaque ligne.
 6. **L'anonymat** : le match devient un numéro. `equipe_1` est l'équipe qui commence côté T sur la première carte, et elle garde ce nom sur toutes les cartes du match. Aucun nom de joueur n'est dans les CSV. La correspondance entre les numéros et les vrais matchs reste dans `sortie/5s/correspondance.csv`, sur l'ordinateur qui a fait les calculs.
-7. **Entraînement et test** : `jeu` vaut `test` pour Cologne 2026 et Singapour 2026, les deux Majors les plus récents (34 matchs), et `train` pour les autres.
+7. **Entraînement et test** : `jeu` vaut `test` pour Cologne 2026 et Singapour 2026, les deux Majors les plus récents (41 matchs), et `train` pour les autres.
 
-**Contrôles.** Les 297 cartes ont un score final valide. Les totaux ne font que monter, et ce qui est connu avant le round ne change pas pendant le round. 34 colonnes ont été recomptées à part sur 40 lignes tirées au hasard, sans différence. Enfin, quand on efface d'une démo tout ce qui se passe après une ligne, cette ligne ne change pas, à part ses réponses et l'AWPer (voir la section 7).
+**Contrôles.** Les 387 cartes ont un score final valide, et les matchs des cinq Majors ont tous leur score officiel. Seule exception : `match_192` n'a que sa deuxième carte, car awpy ne sait pas lire la démo de la première. Les totaux ne font que monter, et ce qui est connu avant le round ne change pas pendant le round. 34 colonnes ont été recomptées à part sur 40 lignes tirées au hasard, sans différence. Enfin, quand on efface d'une démo tout ce qui se passe après une ligne, cette ligne ne change pas, à part ses réponses et l'AWPer (voir la section 7).
 
 ## 4. Les variables ajoutées
 
@@ -136,10 +136,10 @@ Les T avancent vers A : `orientation_T` passe de -0,18 à 0,77. À 45 s, ils ont
 
 | Colonne | Définition |
 |---|---|
-| `match` | Numéro du match, le même pour toutes ses cartes |
+| `match` | Numéro du match, le même pour toutes ses cartes. Les playoffs vont de `match_167` à `match_201` |
 | `major` | `copenhague_2024`, `shanghai_2024`, `austin_2025`, `budapest_2025`, `cologne_2026` ou `singapour_2026` |
 | `jeu` | `train` ou `test` |
-| `numero_carte` | 1 pour la première carte du match, puis 2, 3 |
+| `numero_carte` | 1 pour la première carte du match, puis 2, 3... |
 | `carte` | Nom de la carte. Peut servir d'entrée |
 | `round`, `seconde` | Numéro du round dans la carte, et secondes depuis la fin du freeze time. `seconde` peut servir d'entrée |
 | `equipe_T`, `equipe_CT` | Qui joue chaque camp : `equipe_1` ou `equipe_2` |

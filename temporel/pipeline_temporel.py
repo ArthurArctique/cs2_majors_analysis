@@ -2,7 +2,7 @@
 
     python temporel/pipeline_temporel.py --destination dossier_des_csv
 
-Sans autre précision, les démos viennent des deux jeux Kaggle du projet. On peut aussi donner un dossier, un zip ou un autre lien.
+Sans autre précision, les démos viennent des trois jeux Kaggle du projet. On peut aussi donner un dossier, un zip ou un autre lien.
 Mode d'emploi : README.md. Le plus simple est de passer par le notebook pipeline_temporel.ipynb.
 """
 import argparse
@@ -19,7 +19,9 @@ import calculs
 import calculs_temporel
 import matchs
 
-KAGGLE = ['https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3', 'https://www.kaggle.com/datasets/malekbennabi/cs2-exemple']
+KAGGLE = ['https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3',       # le stage 3 de cinq Majors
+          'https://www.kaggle.com/datasets/malekbennabi/projet-st11',              # leurs playoffs
+          'https://www.kaggle.com/datasets/malekbennabi/cs2-exemple']              # une carte de Singapour
 MAJOR = 'singapour_2026'          # celui de cs2-exemple : le nom de sa démo ne donne pas la ville
 SORTIE = ICI / 'sortie'
 
@@ -29,12 +31,13 @@ def calculer(demo, match, major, numero_carte, pas):
 
 
 def numeroter(d, fichier):
-    """Un numéro par match, dans l'ordre des Majors, et l'équipe 1 : celle qui commence côté T sur la première carte.
+    """Un numéro par match, dans l'ordre des Majors, playoffs à la fin, et l'équipe 1 : celle qui commence côté T sur la première carte.
     La correspondance est gardée dans `fichier` : un match garde son numéro quand on en ajoute d'autres."""
     equipes = (d.filter(pl.col('seconde') == 0).sort('numero_carte', 'round')
                 .select('match', 'major', equipe_1='equipe_T', equipe_2='equipe_CT').unique('match', keep='first')
-                .with_columns(ordre=pl.col('major').replace_strict({m: i for i, m in enumerate(matchs.MAJORS.values())}))
-                .sort('ordre', 'match').drop('ordre'))
+                .with_columns(playoffs=pl.col('match').str.contains('playoffs'),
+                              ordre=pl.col('major').replace_strict({m: i for i, m in enumerate(matchs.MAJORS.values())}))
+                .sort('playoffs', 'ordre', 'match').drop('playoffs', 'ordre'))
     anciens = pl.read_csv(fichier).select('numero', 'match') if fichier.exists() else pl.DataFrame(schema={'numero': pl.Int64, 'match': pl.String})
     deja = anciens['numero'].max() or 0
     nouveaux = equipes.join(anciens, on='match', how='anti').select('match').with_row_index('numero', offset=deja + 1)
@@ -84,7 +87,7 @@ def lancer(source=None, major=None, test=(), pas=5, destination=None, processus=
 
 def main():
     o = argparse.ArgumentParser(description='Des démos CS2 -> un CSV par match, une ligne toutes les 5 secondes de round.')
-    o.add_argument('source', nargs='*', help='dossier des démos, zip, ou lien Kaggle (les deux jeux du projet par défaut)')
+    o.add_argument('source', nargs='*', help='dossier des démos, zip, ou lien Kaggle (les trois jeux du projet par défaut)')
     o.add_argument('--major', help='Major des démos dont aucun nom ne donne la ville')
     o.add_argument('--test', nargs='+', default=[], metavar='TEXTE', help='matchs gardés pour le test : un Major ou un morceau de leur nom')
     o.add_argument('--pas', type=int, default=5, help='secondes entre deux lignes (5 par défaut)')

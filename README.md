@@ -7,7 +7,7 @@
 | **Une ligne** | un round, vu à la fin du freeze time | 5 secondes d'un round |
 | **Résultat** | un seul CSV | un CSV par match, équipes anonymisées |
 | **Pour** | les modèles simples dans R | le GRU dans PyTorch, et les modèles simples dans R |
-| **Démos** | un dossier, un zip ou un lien Kaggle | les deux jeux Kaggle du projet, ou comme à gauche |
+| **Démos** | un dossier, un zip ou un lien Kaggle | les trois jeux Kaggle du projet, ou comme à gauche |
 | **À lancer** | [pipeline_rounds.ipynb](un_round_une_ligne/pipeline_rounds.ipynb) | [pipeline_temporel.ipynb](temporel/pipeline_temporel.ipynb) |
 | **Explications** | [VARIABLES.md](un_round_une_ligne/VARIABLES.md), et chaque calcul dans [02_dem_vers_csv.ipynb](un_round_une_ligne/02_dem_vers_csv.ipynb) | [VARIABLES.md](temporel/VARIABLES.md) : temporalité, variables ajoutées et recodées |
 
@@ -37,7 +37,13 @@ python un_round_une_ligne/pipeline_rounds.py demos
 
 ### Depuis Kaggle
 
-La version temporelle prend toute seule les deux jeux du projet : [projet-st11-stage3](https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3) (304 démos, 137 Go) et [cs2-exemple](https://www.kaggle.com/datasets/malekbennabi/cs2-exemple) (une démo). Pas besoin de compte. Les démos sont téléchargées un match à la fois, puis effacées : il suffit de 2 Go libres par match en cours.
+La version temporelle prend toute seule les trois jeux du projet :
+
+- [projet-st11-stage3](https://www.kaggle.com/datasets/malekbennabi/projet-st11-stage3) : le stage 3 de cinq Majors (304 démos, 137 Go)
+- [projet-st11](https://www.kaggle.com/datasets/malekbennabi/projet-st11) : leurs playoffs (94 démos, 44 Go)
+- [cs2-exemple](https://www.kaggle.com/datasets/malekbennabi/cs2-exemple) : une carte de Singapour 2026
+
+Pas besoin de compte. Les démos sont téléchargées un match à la fois, puis effacées : il suffit de 3 Go libres par match en cours.
 
 Pour la version « un round = une ligne », donner les liens à la place du dossier :
 
@@ -110,7 +116,7 @@ Dans les deux versions :
 - **Avec un autre `TEST`** : rien n'est recalculé, seuls les fichiers finaux sont refaits.
 - **Pour repartir de zéro** : supprimer le dossier `sortie`.
 
-Temps de calcul sur un Mac M4 : environ 50 minutes pour les 166 matchs de la version temporelle avec `--processus 5`, téléchargement compris. Pour la version « un round = une ligne », environ 20 s par démo.
+Temps de calcul sur un Mac M4 : environ 1 h 10 pour les 201 matchs de la version temporelle avec `--processus 5`, téléchargement compris. Pour la version « un round = une ligne », environ 20 s par démo.
 
 ## Dans le dépôt
 
