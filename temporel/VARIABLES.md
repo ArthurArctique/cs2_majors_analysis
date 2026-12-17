@@ -70,7 +70,7 @@ Les T avancent vers A : `orientation_T` passe de -0,18 à 0,77. À 45 s, ils ont
 4. **Les distances** : elles sont en secondes de trajet à pied, et non à vol d'oiseau. awpy découpe chaque carte en petites aires où l'on peut marcher et donne le temps pour aller de chacune au centre des sites A et B.
 5. **Les événements** (dégâts, kills, grenades, aveuglements) sont additionnés du début du round jusqu'à chaque ligne.
 6. **L'anonymat** : le match devient un numéro. `equipe_1` est l'équipe qui commence côté T sur la première carte, et elle garde ce nom sur toutes les cartes du match. Aucun nom de joueur n'est dans les CSV. La correspondance entre les numéros et les vrais matchs reste dans `sortie/5s/correspondance.csv`, sur l'ordinateur qui a fait les calculs.
-7. **Entraînement et test** : `jeu` vaut `test` pour Cologne 2026 et Singapour 2026, les deux Majors les plus récents (41 matchs), et `train` pour les autres.
+7. **Entraînement et test** : par défaut, tous les matchs sont exportés ensemble (`jeu` vaut `train` partout) afin de faire le découpage plus tard lors de la modélisation ; l'option `--test` permet de marquer certains matchs en `test` si besoin.
 
 **Contrôles.** Les 387 cartes ont un score final valide, et les matchs des cinq Majors ont tous leur score officiel. Seule exception : `match_192` n'a que sa deuxième carte, car awpy ne sait pas lire la démo de la première. Les totaux ne font que monter, et ce qui est connu avant le round ne change pas pendant le round. 34 colonnes ont été recomptées à part sur 40 lignes tirées au hasard, sans différence. Enfin, quand on efface d'une démo tout ce qui se passe après une ligne, cette ligne ne change pas, à part ses réponses et l'AWPer (voir la section 7).
 

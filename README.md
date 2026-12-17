@@ -29,8 +29,8 @@ Il faut Python 3.11 ou plus récent.
 
 ```bash
 pip install -r requirements.txt
-python temporel/pipeline_temporel.py --destination dossier_des_csv --test cologne_2026 singapour_2026
-python un_round_une_ligne/pipeline_rounds.py --destination dossier_des_csv --test cologne_2026 singapour_2026
+python temporel/pipeline_temporel.py --destination dossier_des_csv
+python un_round_une_ligne/pipeline_rounds.py --destination dossier_des_csv
 ```
 
 Dans les deux cas, une barre de progression donne le nombre de matchs finis, le temps écoulé et le temps restant. Les démos qui posent problème s'affichent au-dessus.
@@ -79,7 +79,7 @@ demos/
 |---|---|---|
 | `SOURCE` | premier argument | Les trois jeux Kaggle du projet par défaut (`None` dans le notebook, aucun argument dans le terminal). Sinon un dossier, un zip ou un autre lien Kaggle (plusieurs possibles) |
 | `MAJOR` | `--major` | Le Major des démos sans nom de ville : `copenhague_2024`, `shanghai_2024`, `austin_2025`, `budapest_2025`, `cologne_2026` ou `singapour_2026` |
-| `TEST` | `--test` | Les matchs gardés pour le test : un Major, ou un morceau du nom d'un match |
+| | `--test` | Optionnel (vide par défaut) : matchs à marquer en test dans la colonne `jeu` si besoin |
 | `PROCESSUS` | `--processus` | Nombre de matchs traités en même temps, 3 par défaut |
 | `PAS` | `--pas` | *Temporel* : secondes entre deux lignes, 5 par défaut |
 | `DESTINATION` | `--destination` | Où écrire les fichiers finaux (CSV et Parquet), par exemple sur un disque externe |
@@ -110,7 +110,7 @@ Dans les deux versions :
 - **Fin des noms** : `_T` et `_CT` pour l'équipe qui joue ce camp, `_prec` pour les rounds précédents de cette équipe sur la même carte.
 - **`type_achat`** a les mêmes six niveaux, calculés par la même fonction.
 - **`match`** : toutes les cartes d'un match portent le même nom. Ne jamais les séparer entre entraînement et test.
-- **`jeu`** : `train` ou `test`, selon le réglage `TEST`. Les matchs de test ne servent pas à calculer `defaite_vs_eco` et `awper_comp`.
+- **`jeu`** : `train` partout par défaut (le découpage train/test se fait plus tard lors de la modélisation ; `--test` reste optionnel et exclut alors les matchs de test du calcul de `defaite_vs_eco` et `awper_comp`).
 
 ## Relancer
 
