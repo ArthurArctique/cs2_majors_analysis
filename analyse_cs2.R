@@ -19,7 +19,7 @@ library(ggplot2)
 
 #### Création du dataset global ####
 
-work_dir <- "C:/Users/User/OneDrive/Documenten/Master_Bioinformatique_Rennes/Master_1/Projets/Semestre_1/ST1_plus_ou_moins/cs2_majors_analysis/par_match"
+work_dir <- if (dir.exists("par_match")) "par_match" else "Matieres/ST1/Projet/Rendu_ST1_CS2/par_match"
 setwd(work_dir)
 
 match_cs2_file_parquet <- match_cs2_file_parquet <- list.files()
@@ -93,9 +93,16 @@ library(ranger)
 
 #### 2. Chargement des fichiers Parquet ####
 
-# setwd(work_dir)
+dossier_parquet <- if (dir.exists("par_match")) {
+  "par_match"
+} else if (dir.exists("Matieres/ST1/Projet/Rendu_ST1_CS2/par_match")) {
+  "Matieres/ST1/Projet/Rendu_ST1_CS2/par_match"
+} else {
+  "."
+}
 
 match_cs2_file_parquet <- list.files(
+  path = dossier_parquet,
   pattern = "\\.parquet$",
   full.names = TRUE
 )
