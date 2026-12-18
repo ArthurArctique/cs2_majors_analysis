@@ -1,4 +1,8 @@
+#### ST1.2 2026-2027 ####
+# Script R du projet de ST1.2, UE gérée par le Pr. Yann Le Cunff
 # Auteurs : Malek Bennabi, Alexis Le Dain, Arthur Le Dévéhat, Hugo Lefrançois
+# Date : 18/12/2026
+#########################
 
 #### Liste des librairies installées ####
 
