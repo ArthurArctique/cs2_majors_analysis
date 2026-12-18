@@ -1,4 +1,7 @@
-# CS2 Majors Analysis
+<h1>
+  CS2 Majors Analysis
+  <img src="[chemin/vers/logo.png](https://github.com/ArthurArctique/cs2_majors_analysis/blob/main/cs2.png)" align="right" height="50" alt="Logo du projet">
+</h1>
 
 > Des démos de Counter-Strike 2 aux données d'entraînement : prédire **qui gagne un round** et **où la bombe est posée**.
 
