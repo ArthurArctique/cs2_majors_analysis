@@ -19,23 +19,36 @@ library(ggplot2)
 
 #### Création du dataset global ####
 
-work_dir <- if (dir.exists("par_match")) "par_match" else "Matieres/ST1/Projet/Rendu_ST1_CS2/par_match"
-setwd(work_dir)
+candidats <- c("par_match", "../par_match")
+dossier_parquet <- candidats[dir.exists(candidats)][1]
+if (is.na(dossier_parquet)) stop("Dossier par_match introuvable : lancer le script depuis le dossier de rendu")
 
-match_cs2_file_parquet <- match_cs2_file_parquet <- list.files()
-match_cs2_file_parquet <- match_cs2_file_parquet[file.exists(match_cs2_file_parquet)]
+old_wd <- setwd(dossier_parquet)
+match_cs2_file_parquet <- list.files(
+  pattern = "\\.parquet$",
+  full.names = FALSE
+)
+match_cs2_file_parquet <- match_cs2_file_parquet[
+  !is.na(match_cs2_file_parquet) & file.exists(match_cs2_file_parquet)
+]
+
+if (length(match_cs2_file_parquet) == 0) {
+  setwd(old_wd)
+  stop("Aucun fichier .parquet valide trouvé dans : ", dossier_parquet)
+}
 
 cs2_matches <- NULL
 for(i in 1:length(match_cs2_file_parquet)) {
-  tab <- read_parquet(match_cs2_file_parquet[i], header = T)
+  tab <- read_parquet(match_cs2_file_parquet[i])
   cs2_matches <- rbind(cs2_matches, tab)
   tab <- NULL
 }
+setwd(old_wd)
 
 #### Création des datasets d'étude ####
 
 cs2_names <- cs2_matches[, c(1:2, 7:10)]
-cs2_anonymous <- cs2_matches[, -c(1:2, 7:10)] # Dataset anonymisé pour éviter les biais
+cs2_anonymous <- cs2_matches[, -c(2, 7:10)] %>% select(-any_of(c("T_gagne", "avant_pose"))) # Dataset anonymisé pour éviter les biais
 
 # Recodage de la variable site
 cs2_anonymous$site <- ifelse(
@@ -48,15 +61,14 @@ cs2_anonymous$site <- ifelse(
 #### Création des jeux de données train et test ####
 
 set.seed(2026)
-
-ids_train <- sample(
-  1:nrow(cs2_anonymous),
-  size = 0.75 * nrow(cs2_anonymous),
+matchs_train <- sample(
+  unique(cs2_matches$match),
+  size = floor(0.75 * length(unique(cs2_matches$match))),
   replace = FALSE
 )
 
-cs2_train <- na.omit(cs2_anonymous[ids_train, ])
-cs2_test <- na.omit(cs2_anonymous[-ids_train, ])
+cs2_train <- cs2_anonymous %>% filter(match %in% matchs_train) %>% select(-match) %>% na.omit()
+cs2_test  <- cs2_anonymous %>% filter(!(match %in% matchs_train)) %>% select(-match) %>% na.omit()
 
 
 #### One hot encoding des variables explicatives ####
@@ -73,6 +85,7 @@ cs2_train_encoded <- bake(recette_prep, new_data = cs2_train)
 cs2_test_encoded <- bake(recette_prep, new_data = cs2_test)
 
 #### Entraînement du réseau de neurones ####
+# Ce réseau de neurones n'a jamais tourné jusqu'au bout : trop lourd pour nos ordinateurs. Il n'a donc pas de résultat.
 
 library(neuralnet)
 
@@ -93,31 +106,30 @@ library(ranger)
 
 #### 2. Chargement des fichiers Parquet ####
 
-dossier_parquet <- if (dir.exists("par_match")) {
-  "par_match"
-} else if (dir.exists("Matieres/ST1/Projet/Rendu_ST1_CS2/par_match")) {
-  "Matieres/ST1/Projet/Rendu_ST1_CS2/par_match"
-} else {
-  "."
-}
+candidats <- c("par_match", "../par_match")
+dossier_parquet <- candidats[dir.exists(candidats)][1]
+if (is.na(dossier_parquet)) stop("Dossier par_match introuvable : lancer le script depuis le dossier de rendu")
 
+old_wd <- setwd(dossier_parquet)
 match_cs2_file_parquet <- list.files(
-  path = dossier_parquet,
   pattern = "\\.parquet$",
-  full.names = TRUE
+  full.names = FALSE
 )
 
 # Exclure les dossiers et les fichiers vides
+tailles <- file.size(match_cs2_file_parquet)
 match_cs2_file_parquet <- match_cs2_file_parquet[
-  !dir.exists(match_cs2_file_parquet) & file.size(match_cs2_file_parquet) > 0
+  !dir.exists(match_cs2_file_parquet) & !is.na(tailles) & tailles > 0
 ]
 
 if (length(match_cs2_file_parquet) == 0) {
-  stop("Aucun fichier .parquet valide trouvé dans le répertoire : ", getwd())
+  setwd(old_wd)
+  stop("Aucun fichier .parquet valide trouvé dans le répertoire : ", dossier_parquet)
 }
 
 cs2_matches <- lapply(match_cs2_file_parquet, read_parquet) %>%
   bind_rows()
+setwd(old_wd)
 
 #### 3. Anonymisation et nettoyage des colonnes ####
 
