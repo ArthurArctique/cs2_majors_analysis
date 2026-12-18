@@ -5,8 +5,10 @@ Prédire, toutes les 5 s, le camp qui va gagner le round et le site où la bombe
 Dans ce dossier :
 
 - ce README : le GRU expliqué, de ses calculs aux pièges à éviter ;
-- [gru.ipynb](gru.ipynb) : le GRU prêt à lancer. On n'y modifie que la configuration (partie 2), normalisation comprise, puis on exécute tout ;
-- [visualisation.ipynb](visualisation.ipynb) : les graphiques des essais enregistrés par gru.ipynb ;
+- [MODELE_RETENU_ET_CAMPAGNE.md](MODELE_RETENU_ET_CAMPAGNE.md) : **quel modèle et quels paramètres ont été retenus** par la campagne GPU (`campagne_2026-12-18_14h14`), comment fonctionne le vote du Super-Ensemble et comment relancer un modèle unique ;
+- [CONVERGENCE.md](CONVERGENCE.md) : bilan des premiers essais, architectures causales (`GRU`, `LSTM`, `Transformer`) et conception technique de la campagne GPU ;
+- [gru.ipynb](gru.ipynb) : le notebook d'entraînement (`MODE = 'campagne_gpu'` ou `'essai_unique'`). On n'y modifie que la configuration (partie 2), puis on exécute tout ;
+- [visualisation.ipynb](visualisation.ipynb) : les graphiques des essais enregistrés par gru.ipynb (apprentissage, seconde par seconde, calibration, matrices de confusion du vainqueur et du site, cartes, et bilan de la campagne GPU) ;
 - plus bas, les [résultats du premier essai](#résultats-du-premier-essai).
 
 Les données temporelles, une ligne toutes les 5 s, viennent de la branche `pipeline` : 10 215 rounds, des six Majors. Le test en garde 20 %, tirés au hasard avec la graine 42 ; la validation prend 20 matchs dans le reste, et `train` tout ce qui reste. Le notebook lit `temporel/sortie/5s/csv/tous_les_matchs.parquet`, à la racine du dépôt. Git ne suit pas ce fichier : il reste dans le dossier quand on change de branche.
@@ -136,9 +138,9 @@ Le vrai GRU fait la même chose avec 64 nombres à la fois, et des poids appris.
 
 ### 3. Les deux prédictions
 
-À chaque ligne, la mémoire passe dans deux petites couches :
+À chaque ligne, la mémoire $h_t$ peut d'abord être stabilisée par une couche `LayerNorm` (`NORM_SORTIE`) et régularisée par un `Dropout` (`DROPOUT_SORTIE`), puis passe dans deux petites couches :
 
-- **Vainqueur** : $p = \sigma(w \cdot h_t + b)$, la probabilité que les T gagnent. C'est une régression logistique sur la mémoire.
+- **Vainqueur** : $p = \sigma(w \cdot \tilde{h}_t + b)$, la probabilité que les T gagnent. C'est une régression logistique sur la mémoire.
 - **Site** : trois scores $s_0$, $s_1$, $s_2$ (pas de pose, A, B), que le *softmax* change en probabilités dont la somme vaut 1 : $q_k = e^{s_k} / (e^{s_0} + e^{s_1} + e^{s_2})$.
 
 Un round de 19 lignes donne donc 19 prédictions du vainqueur. Le site ne compte qu'avant la pose (`avant_pose` = 1) : après, la réponse est dans les entrées.
@@ -217,7 +219,7 @@ $\hat m$ et $\hat v$ sont $m$ et $v$ corrigés pour les premiers pas, car les mo
 1. **Un pas adapté à chaque poids.** Diviser par la taille habituelle du gradient donne des pas d'environ `lr`, que les gradients soient minuscules ou énormes. Un seul `lr` suffit donc pour tous les poids.
 2. **Le W : *weight decay*** ($\lambda$). À chaque pas, chaque poids est tiré un peu vers 0, comme avec Ridge, pour limiter le surapprentissage. Avec Adam et une pénalité Ridge dans la perte, cette force serait elle aussi divisée par $\sqrt{\hat v}$, donc inégale d'un poids à l'autre. AdamW sépare les deux.
 
-**C'est un bon choix** : il est très utilisé et demande peu de réglages. Pour commencer, garder les valeurs par défaut de PyTorch : `lr=0.001`, `betas=(0.9, 0.999)`, `weight_decay=0.01`.
+**C'est un bon choix** : il est très utilisé et demande peu de réglages. Au premier essai, nous étions partis des valeurs par défaut de PyTorch (`lr=0.001`, `betas=(0.9, 0.999)`, `weight_decay=0.01`). Pour affiner la fin de descente sans osciller autour du minimum, le notebook permet aussi d'activer `ReduceLROnPlateau` (`PATIENCE_LR`), qui divise `lr` par 2 quand la perte de validation plafonne.
 
 Il ne répare pas le défaut de la MSE : il compense des gradients tous trop petits, mais dans un même batch, les grosses erreurs pèsent toujours trop peu.
 
@@ -252,7 +254,7 @@ Ne pas confondre :
 ### 7. Les pièges
 
 - **`bidirectional=True` est interdit.** Le GRU lirait aussi le round à l'envers, donc la suite du round : il tricherait.
-- **Le `dropout` de `nn.GRU` ne fait rien avec une seule couche.** Le mettre dans la couche d'entrée, avec `nn.Dropout`.
+- **Le `dropout` de `nn.GRU` ne fait rien avec une seule couche.** Le mettre dans la couche d'entrée et à la sortie du GRU (`DROPOUT_SORTIE`), avec `nn.Dropout`.
 - **`test` ne sert qu'à la fin**, une fois tous les réglages choisis.
 - **Comparer à des réponses toutes faites**, sur les rounds de `test` :
 
@@ -274,8 +276,9 @@ Tout est dans [gru.ipynb](gru.ipynb). On n'y modifie que la configuration (parti
 |---|---|
 | 1. Les entrées | `NORMALISATION`, `CASES_VIDES`, `RETIRER` |
 | 2. Ce que calcule le GRU | `TAILLE_ENTREE`, `HIDDEN_SIZE`, `NUM_LAYERS` |
+| 3. Les deux prédictions | `NORM_SORTIE` (`LayerNorm`), `DROPOUT_SORTIE` |
 | 4. La perte | `PERTE` : `'cross-entropy'` ou `'MSE'` |
-| 5. AdamW | `LR`, `WEIGHT_DECAY` |
+| 5. AdamW et le pas | `LR`, `PATIENCE_LR` (`ReduceLROnPlateau`), `WEIGHT_DECAY` |
 | 6. Les réglages importants | `DROPOUT`, `BATCH`, `EPOQUES` ; `VALIDATION` et `PATIENCE` pour l'arrêt anticipé ; `DONNEES` pour un autre `PAS` |
 | 7. Les pièges | `EVALUER_TEST`, à mettre à `True` une seule fois, à la fin |
 
@@ -316,6 +319,8 @@ La perte MSE du GRU, vainqueur et site additionnés, vaut 0,652. Donner toujours
 3. **Sur le site, il ne sait rien avant que les joueurs bougent.** À 0 s, il ne fait pas mieux que « pas de pose ». L'écart passe à 11 points dès 30 s, puis à 27 points à 90 s : les déplacements trahissent le site visé.
 4. **Il surapprend vite.** La perte de `train` baisse à chaque époque, de 0,713 à 0,605. Celle de la validation ne bouge presque plus de la 3e à la 8e époque (0,652 environ), puis remonte : 0,662 à la 10e. Les 100 époques réglées depuis ne devraient donc pas améliorer la validation ; le notebook reprend de toute façon les poids de la meilleure époque. Pour aller plus loin, il faut freiner le surapprentissage : plus de `DROPOUT`, plus de `WEIGHT_DECAY` (0,01 n'a retiré que 0,6 % aux poids en 5 époques), une mémoire plus petite ou un `LR` plus petit.
 5. **Les écarts d'une époque à l'autre ne veulent rien dire.** Sur la validation, le vainqueur varie de 74,2 à 75,7 % et le site de 58,2 à 60,4 % selon l'époque. Avec 737 rounds, un pourcentage n'est connu qu'à ± 3 points près environ : pour départager deux réglages, refaire chacun avec 2 ou 3 graines.
+
+**Suite donnée à ce premier essai.** [CONVERGENCE.md](CONVERGENCE.md) détaille les causes de ce plafonnement précoce, les trois ajouts intégrés dans [gru.ipynb](gru.ipynb) (`NORM_SORTIE`, `DROPOUT_SORTIE`, `PATIENCE_LR`), la comparaison entre un essai sur-régularisé (`0,6632`) et le réglage équilibré en cross-entropy (`juste_milieu_ce` : MSE descendue à **0,6472** et cross-entropy à **1,2804**).
 
 > **Réserve importante.** Le test tire des rounds au hasard : ses 233 matchs ont tous des rounds dans `train` ou la validation. Son résultat sera donc optimiste, sans doute meilleur que celui de la validation, qui prend des matchs entiers. Pour mesurer le modèle sur des matchs jamais vus, s'en tenir à la validation, ou mettre `TEST = 'singapour_2026'`.
 
