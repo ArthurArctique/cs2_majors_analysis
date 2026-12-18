@@ -1,6 +1,6 @@
 <h1>
   CS2 Majors Analysis
-  <img src="https://github.com/ArthurArctique/cs2_majors_analysis/blob/main/cs2.png" align="Center" height="80" alt="Logo du projet">
+  <img src="https://github.com/ArthurArctique/cs2_majors_analysis/blob/main/cs2.png" align="Center" height="90" alt="Logo du projet">
 </h1>
 
 
