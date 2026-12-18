@@ -5,9 +5,9 @@ Prédire **avant le début de chaque round** (à la fin de la phase d'achat, à 
 2. **l'issue du site de pose** (`pas de pose`, `A` ou `B`, ainsi que le choix `A` contre `B` sur les rounds où la bombe est posée).
 
 Dans ce dossier :
-- ce `README.md` : la problématique pré-round, les 4 architectures comparées, les 7 familles de variables et le fonctionnement de la campagne GPU ;
+- ce `README.md` : la problématique pré-round, les 4 architectures comparées, les 7 familles de variables, le fonctionnement de la campagne GPU, ses résultats (partie 5) et la comparaison avec le modèle temporel (partie 6) ;
 - [rounds.ipynb](rounds.ipynb) : le notebook d'entraînement (`MODE = 'campagne_gpu'` réglé sur ~20 min par défaut, ou `MODE = 'essai_unique'` en ~1 s). On n'y modifie que la partie 2 (`Configuration`), puis *Run All* ;
-- [visualisation_rounds.ipynb](visualisation_rounds.ipynb) : tous les graphiques des essais enregistrés dans `modeles_rounds/sortie/` (courbes d'apprentissage, performances par situation d'achat et numéro de round, calibration, matrices de confusion vainqueur et site, cartes entières en exemple, résultats par carte et bilan de la campagne GPU).
+- [visualisation_rounds.ipynb](visualisation_rounds.ipynb) : tous les graphiques des essais enregistrés dans `modeles_rounds/sortie/` (courbes d'apprentissage, performances par situation d'achat et numéro de round, calibration, matrices de confusion vainqueur et site, cartes entières en exemple, résultats par carte, bilan de la campagne GPU et, en partie 12, la comparaison avec le modèle temporel à information égale).
 
 ---
 
@@ -79,3 +79,37 @@ Avec `MODE = 'campagne_gpu'` et `BUDGET_MINUTES = 20` (sur 8 flux CUDA parallèl
    - Prend la meilleure configuration de **chacune des 4 architectures** (`MLP` + `ResNet` + `GRU` + `Transformer` causal), calcule le score **Out-Of-Fold à 10 plis** sur tous les matchs hors test, apprend sur `train` seul les poids optimaux du vote pondéré (*blending*), puis entraîne plusieurs graines sur `train` pour former le **Super-Ensemble** évalué sur `validation`.
 
 Tous les résultats sont enregistrés dans `modeles_rounds/sortie/<ESSAI>/` et visualisés dans [visualisation_rounds.ipynb](visualisation_rounds.ipynb) (y compris en mode `PARTIE = 'oof'`). Pour lancer un seul modèle rapide en ~1 s, passer `MODE = 'essai_unique'` et choisir `ARCHITECTURE = 'MLP'`, `'ResNet'`, `'GRU'` ou `'Transformer'`.
+
+---
+
+## 5. Résultats de la campagne du 18 décembre
+
+Campagne `campagne_rounds_2026-12-18_15h39` : 563 modèles en 20 min, 66 configurations testées en validation croisée, 90 entrées. Les chiffres sont hors pli : chacun des 8 207 rounds hors test est prédit par des modèles qui ne l'ont pas vu (10 plis groupés par match).
+
+| Hors pli, 8 207 rounds | Vainqueur | Site (3 issues) | A ou B (rounds posés) |
+|---|---|---|---|
+| Super-ensemble (Transformer, GRU, ResNet, MLP) | 63,5 % | 47,4 % | 53,4 % |
+| Chaque architecture seule | 62,9 à 63,6 % | 47,0 à 47,2 % | 52,3 à 53,8 % |
+| Sans modèle : le plus équipé gagne · toujours « pas de pose » · toujours A | 62,4 % | 46,9 % | 51,8 % |
+
+- **Les 4 architectures se valent.** Lire les rounds précédents de la carte (`GRU`, `Transformer`) n'apporte rien de plus que les résumés déjà présents dans le tableau (`MLP`, `ResNet`).
+- **Sur le vainqueur, le modèle gagne à peine 1 point sur la règle d'équipement.** L'ablation va dans le même sens : la carte et le score seuls donnent 61,5 %, l'économie des achats fait passer à 63,1 %, et les familles suivantes n'ajoutent rien de mesurable.
+- **Sur le site, il ne gagne presque rien.** Avant le round, il prédit « pas de pose » pour 87 % des rounds : où la bombe sera posée dépend de ce que les joueurs feront pendant le round, qui n'est pas dans ces données.
+- **La validation seule ne départage rien** : 62,6 % sur 775 rounds, avec une marge d'au moins ±3,4 points. Les chiffres hors pli, sur 8 207 rounds, sont plus fiables.
+
+---
+
+## 6. Face au modèle temporel : à information égale, ils font pareil
+
+Le modèle temporel ([../gru_temporel](../gru_temporel)) affiche environ 75 % sur le vainqueur. C'est une moyenne sur toutes ses lignes, une toutes les 5 s : il voit les kills, les joueurs en vie et la pose. Ce modèle-ci ne voit que l'avant-round. La comparaison juste est donc le modèle temporel à la seconde 0, sur les mêmes rounds : les 6 591 rounds (186 matchs) qui ne sont dans le test d'aucune des deux campagnes, avec leurs prédictions hors pli. Le calcul et le graphique sont dans la partie 12 de [visualisation_rounds.ipynb](visualisation_rounds.ipynb).
+
+| Avant le round, 6 591 rounds communs | Vainqueur | Site (3 issues) | A ou B (rounds posés) |
+|---|---|---|---|
+| Modèle par round (super-ensemble) | 63,2 % | 47,2 % | 53,3 % |
+| Modèle temporel à 0 s (super-ensemble de `campagne_2026-12-18_14h14`) | 63,3 % | 47,3 % | 53,0 % |
+| Écart, avec sa marge à 95 % | −0,1 point (−1,0 à +0,8) | −0,1 point (−0,6 à +0,6) | +0,3 point (−1,5 à +2,2) |
+| Sans modèle : le plus équipé gagne · toujours « pas de pose » · toujours A | 62,4 % | 47,0 % | 52,0 % |
+
+- **À 0 s, aucune différence.** Même score de Brier (0,211). Les deux modèles donnent le même vainqueur sur 87 % des rounds et leurs probabilités sont corrélées à 0,97 : ils ont appris la même chose, l'économie du round.
+- **Les 75 % du temporel viennent de ce qu'il voit pendant le round.** Sur ces mêmes rounds, il passe de 63 % à 0 s à 71 % à 30 s, 78 % à 60 s, 84 % à 90 s et 92 % à 120 s. Pour le site, avant la pose : 47 % à 0 s, 59 % à 30 s, 66 % à 60 s et 76 % à 90 s.
+- **Avant le round, on ne fera pas mieux avec un autre réseau.** Il faudrait une information nouvelle connue avant le round, par exemple le niveau des équipes calculé sur leurs matchs précédents.
