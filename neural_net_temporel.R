@@ -19,23 +19,39 @@ library(ggplot2)
 
 #### Création du dataset global ####
 
-work_dir <- "C:/Users/User/OneDrive/Documenten/Master_Bioinformatique_Rennes/Master_1/Projets/Semestre_1/ST1_plus_ou_moins/cs2_majors_analysis/par_match"
-setwd(work_dir)
+candidats <- c(
+  "par_match",
+  "temporel/sortie/5s/par_match",
+  "."
+)
+dossier_parquet <- candidats[dir.exists(candidats)][1]
 
-match_cs2_file_parquet <- match_cs2_file_parquet <- list.files()
-match_cs2_file_parquet <- match_cs2_file_parquet[file.exists(match_cs2_file_parquet)]
+old_wd <- setwd(dossier_parquet)
+match_cs2_file_parquet <- list.files(
+  pattern = "\\.parquet$",
+  full.names = FALSE
+)
+match_cs2_file_parquet <- match_cs2_file_parquet[
+  !is.na(match_cs2_file_parquet) & file.exists(match_cs2_file_parquet)
+]
+
+if (length(match_cs2_file_parquet) == 0) {
+  setwd(old_wd)
+  stop("Aucun fichier .parquet valide trouvé dans : ", dossier_parquet)
+}
 
 cs2_matches <- NULL
 for(i in 1:length(match_cs2_file_parquet)) {
-  tab <- read_parquet(match_cs2_file_parquet[i], header = T)
+  tab <- read_parquet(match_cs2_file_parquet[i])
   cs2_matches <- rbind(cs2_matches, tab)
   tab <- NULL
 }
+setwd(old_wd)
 
 #### Création des datasets d'étude ####
 
 cs2_names <- cs2_matches[, c(1:2, 7:10)]
-cs2_anonymous <- cs2_matches[, -c(1:2, 7:10)] # Dataset anonymisé pour éviter les biais
+cs2_anonymous <- cs2_matches[, -c(2, 7:10)] %>% select(-any_of(c("T_gagne", "avant_pose"))) # Dataset anonymisé pour éviter les biais
 
 # Recodage de la variable site
 cs2_anonymous$site <- ifelse(
@@ -48,15 +64,14 @@ cs2_anonymous$site <- ifelse(
 #### Création des jeux de données train et test ####
 
 set.seed(2026)
-
-ids_train <- sample(
-  1:nrow(cs2_anonymous),
-  size = 0.75 * nrow(cs2_anonymous),
+matchs_train <- sample(
+  unique(cs2_matches$match),
+  size = floor(0.75 * length(unique(cs2_matches$match))),
   replace = FALSE
 )
 
-cs2_train <- na.omit(cs2_anonymous[ids_train, ])
-cs2_test <- na.omit(cs2_anonymous[-ids_train, ])
+cs2_train <- cs2_anonymous %>% filter(match %in% matchs_train) %>% select(-match) %>% na.omit()
+cs2_test  <- cs2_anonymous %>% filter(!(match %in% matchs_train)) %>% select(-match) %>% na.omit()
 
 
 #### One hot encoding des variables explicatives ####
@@ -73,6 +88,7 @@ cs2_train_encoded <- bake(recette_prep, new_data = cs2_train)
 cs2_test_encoded <- bake(recette_prep, new_data = cs2_test)
 
 #### Entraînement du réseau de neurones ####
+# Ce réseau de neurones n'a jamais tourné jusqu'au bout : trop lourd pour nos ordinateurs. Il n'a donc pas de résultat.
 
 library(neuralnet)
 
@@ -82,7 +98,3 @@ neural_net_cs2 <- neuralnet(
   hidden = 5,
   linear.output = FALSE
 )
-
-# Faire une branche "Modèle R" sur le github, et y mettre le script R
-# Attention : IL ne faur surtout pas que les données soient dans le github
-# Tout ça en ligne de commande

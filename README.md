@@ -24,6 +24,7 @@
 7. [Les données](#7-les-données)
 8. [Dans le dépôt](#8-dans-le-dépôt)
 9. [Résultats Python](#9-résultats-python)
+10. [Résultats R](resultats_R.md)
 
 ---
 
