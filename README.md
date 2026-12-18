@@ -13,6 +13,15 @@
 
 Le dossier [commun](commun) contient ce qui sert aux deux : lire une démo, trouver les matchs, et le type d'achat.
 
+## Les modèles
+
+Chaque modèle a son dossier, avec un README qui l'explique.
+
+| Dossier | Modèle | Données |
+|---|---|---|
+| [gru_temporel](gru_temporel) | Le GRU. Son README explique ce qu'il calcule et comment il apprend. [gru.ipynb](gru_temporel/gru.ipynb) le lance : on n'y change que les réglages. | temporelles |
+| [tabular_resnet_rounds_cs2](tabular_resnet_rounds_cs2) | Un ResNet tabulaire | un round = une ligne |
+
 ## Utiliser une pipeline
 
 Il faut Python 3.11 ou plus récent.
