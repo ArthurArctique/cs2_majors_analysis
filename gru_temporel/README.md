@@ -5,7 +5,9 @@ Prédire, toutes les 5 s, le camp qui va gagner le round et le site où la bombe
 Dans ce dossier :
 
 - ce README : le GRU expliqué, de ses calculs aux pièges à éviter ;
-- [gru.ipynb](gru.ipynb) : le GRU prêt à lancer. On n'y modifie que la cellule des réglages, normalisation comprise, puis on exécute tout.
+- [gru.ipynb](gru.ipynb) : le GRU prêt à lancer. On n'y modifie que la configuration (partie 2), normalisation comprise, puis on exécute tout ;
+- [visualisation.ipynb](visualisation.ipynb) : les graphiques des essais enregistrés par gru.ipynb ;
+- plus bas, les [résultats du premier essai](#résultats-du-premier-essai).
 
 Les données temporelles, une ligne toutes les 5 s, viennent de la branche `pipeline` : 10 215 rounds, des six Majors. Le test en garde 20 %, tirés au hasard avec la graine 42 ; la validation prend 20 matchs dans le reste, et `train` tout ce qui reste. Le notebook lit `temporel/sortie/5s/csv/tous_les_matchs.parquet`, à la racine du dépôt. Git ne suit pas ce fichier : il reste dans le dossier quand on change de branche.
 
@@ -231,9 +233,9 @@ Ne pas confondre :
 | Réglage | Rôle | Départ | Trop petit | Trop grand |
 |---|---|---|---|---|
 | `lr` | Taille des pas d'AdamW | 0,001 | Apprend très lentement | La perte saute ou remonte |
-| Époques | Nombre de lectures complètes de `train` | 30 au plus, avec arrêt anticipé | N'a pas fini d'apprendre | Apprend `train` par cœur |
+| Époques | Nombre de lectures complètes de `train` | 100, sans arrêt anticipé | N'a pas fini d'apprendre | Apprend `train` par cœur |
 | `hidden_size` | Nombres dans la mémoire | 64 | Ne retient pas assez | Surapprentissage, calcul plus long |
-| `dropout` | Part des nombres mis à 0 au hasard, à l'entraînement seulement | 0,3 | Surapprentissage | N'apprend plus assez |
+| `dropout` | Part des nombres mis à 0 au hasard, à l'entraînement seulement | 0,2 | Surapprentissage | N'apprend plus assez |
 | `weight_decay` | Force qui tire les poids vers 0 | 0,01 | Surapprentissage | Modèle trop simple |
 | Taille du batch | Rounds lus avant chaque correction | 64 | Corrections bruitées, calcul plus long | Peu de corrections par époque |
 | `num_layers` | GRU empilés | 1 | | Beaucoup plus de poids à apprendre |
@@ -241,9 +243,9 @@ Ne pas confondre :
 
 **Par où commencer** : `lr` (0,0003, 0,001, 0,003), puis la mémoire (32, 64, 128) et le `dropout` (0,2 à 0,5). Laisser le reste tel quel.
 
-**Arrêt anticipé.** Mettre de côté une vingtaine de matchs de `train` pour la validation. Arrêter quand leur perte ne baisse plus depuis 5 époques, et reprendre les poids de la meilleure. Toujours des matchs entiers, jamais des lignes au hasard : deux lignes d'un même round se ressemblent trop.
+**Arrêt anticipé** (`PATIENCE`). La validation, une vingtaine de matchs, mesure la perte après chaque époque. Avec `PATIENCE = 5`, l'entraînement s'arrête quand elle ne baisse plus depuis 5 époques ; avec `None`, il fait toutes les époques. Dans les deux cas, le modèle reprend les poids de la meilleure. Toujours des matchs entiers, jamais des lignes au hasard : deux lignes d'un même round se ressemblent trop.
 
-**`weight_decay`.** Avec 117 pas par époque et 30 époques, 0,01 ne retire que 3 % à un poids en tout. Pour voir un effet, essayer 0,1 (30 %).
+**`weight_decay`.** Avec 117 pas par époque, 0,01 ne retire à un poids que 1 % en 10 époques, et 11 % en 100. Pour voir un effet, essayer 0,1 : 11 % en 10 époques, 69 % en 100.
 
 ---
 
@@ -266,7 +268,7 @@ Ne pas confondre :
 
 ### 8. Dans le code
 
-Tout est dans [gru.ipynb](gru.ipynb). On n'y modifie que la cellule des réglages, en haut, puis on exécute tout. Chaque partie de cette page y a ses réglages :
+Tout est dans [gru.ipynb](gru.ipynb). On n'y modifie que la configuration (partie 2), puis on exécute tout. Chaque partie de cette page y a ses réglages :
 
 | Partie | Réglages du notebook |
 |---|---|
@@ -277,11 +279,45 @@ Tout est dans [gru.ipynb](gru.ipynb). On n'y modifie que la cellule des réglage
 | 6. Les réglages importants | `DROPOUT`, `BATCH`, `EPOQUES` ; `VALIDATION` et `PATIENCE` pour l'arrêt anticipé ; `DONNEES` pour un autre `PAS` |
 | 7. Les pièges | `EVALUER_TEST`, à mettre à `True` une seule fois, à la fin |
 
-Le notebook garde les poids de la meilleure époque, mesure les deux pertes sur la validation et compare le GRU, seconde par seconde, aux réponses sans modèle de la partie 7.
+Le notebook garde les poids de la meilleure époque, mesure les deux pertes sur la validation et compare le GRU, seconde par seconde, aux réponses sans modèle de la partie 7. Il enregistre chaque essai dans `gru_temporel/sortie/`, que Git ignore. [visualisation.ipynb](visualisation.ipynb) en fait des graphiques : apprentissage, bonnes réponses seconde par seconde avec leur marge d'erreur, calibration, erreurs sur le site, rounds en exemple et cartes.
 
 Avec `PERTE = 'MSE'`, il calcule la MSE sur les probabilités, comme dans la partie 4. `nn.MSELoss()` donnerait le même résultat pour le vainqueur, mais diviserait par 3 la perte du site.
 
 `defaite_vs_eco_*` et `awper_comp_*` viennent des autres matchs des équipes. Avec un test tiré au hasard, les matchs des rounds de test y servent aussi : comparer avec `RETIRER` = ces quatre colonnes pour voir ce que cela change. Avec `TEST = 'singapour_2026'`, refaire plutôt l'export temporel avec `--test singapour_2026`.
+
+## Résultats du premier essai
+
+Le 18/12/2026, avec les réglages de départ et l'ancien arrêt anticipé (`PATIENCE = 5`) : l'entraînement s'est arrêté à la 10e époque, et le modèle a gardé les poids de la 5e. 33 732 poids, 3,2 s sur la RTX 5070. Toutes les mesures portent sur la validation : 20 matchs, 737 rounds. Un seul essai, avec une seule graine.
+
+| | Vainqueur, toutes les lignes | Site, avant la pose |
+|---|---|---|
+| GRU | **75,7 %** | **60,4 %** |
+| Sans modèle | 67,2 % : le camp qui a le plus de joueurs en vie | 47,8 % : toujours « pas de pose » |
+| Écart | + 8,5 points | + 12,6 points |
+
+La perte MSE du GRU, vainqueur et site additionnés, vaut 0,652. Donner toujours les fréquences de `train` ferait environ 0,88 (0,25 + 0,63, partie 7).
+
+**Seconde par seconde**, en % de bonnes réponses :
+
+| Seconde | Rounds | Vainqueur : GRU | Règle simple | Rounds avant la pose | Site : GRU | « Pas de pose » |
+|---|---|---|---|---|---|---|
+| 0 | 737 | 63,9 | 51,3 | 737 | 45,7 | 46,3 |
+| 15 | 736 | 66,7 | 53,9 | 736 | 51,2 | 46,2 |
+| 30 | 730 | 72,1 | 61,6 | 716 | 58,0 | 46,6 |
+| 45 | 690 | 74,1 | 66,7 | 639 | 60,9 | 47,1 |
+| 60 | 629 | 78,4 | 71,9 | 525 | 65,5 | 49,1 |
+| 90 | 416 | 82,9 | 79,8 | 295 | 76,6 | 49,2 |
+| 120 | 126 | 92,1 | 85,7 | 0 | — | — |
+
+**Ce qu'on en retient**
+
+1. **Le GRU bat les deux réponses sans modèle**, de 8,5 points sur le vainqueur et de 12,6 points sur le site.
+2. **Sur le vainqueur, il apporte le plus en début de round.** À 0 s, tout le monde est en vie : la règle simple dit toujours CT et n'a raison que 51 fois sur 100. Le GRU en est déjà à 64 %, sans doute grâce à l'argent, à l'équipement et au déroulé du match jusque-là. Ensuite, le nombre de joueurs en vie dit presque tout : l'écart tombe à 3 points à 90 s.
+3. **Sur le site, il ne sait rien avant que les joueurs bougent.** À 0 s, il ne fait pas mieux que « pas de pose ». L'écart passe à 11 points dès 30 s, puis à 27 points à 90 s : les déplacements trahissent le site visé.
+4. **Il surapprend vite.** La perte de `train` baisse à chaque époque, de 0,713 à 0,605. Celle de la validation ne bouge presque plus de la 3e à la 8e époque (0,652 environ), puis remonte : 0,662 à la 10e. Les 100 époques réglées depuis ne devraient donc pas améliorer la validation ; le notebook reprend de toute façon les poids de la meilleure époque. Pour aller plus loin, il faut freiner le surapprentissage : plus de `DROPOUT`, plus de `WEIGHT_DECAY` (0,01 n'a retiré que 0,6 % aux poids en 5 époques), une mémoire plus petite ou un `LR` plus petit.
+5. **Les écarts d'une époque à l'autre ne veulent rien dire.** Sur la validation, le vainqueur varie de 74,2 à 75,7 % et le site de 58,2 à 60,4 % selon l'époque. Avec 737 rounds, un pourcentage n'est connu qu'à ± 3 points près environ : pour départager deux réglages, refaire chacun avec 2 ou 3 graines.
+
+> **Réserve importante.** Le test tire des rounds au hasard : ses 233 matchs ont tous des rounds dans `train` ou la validation. Son résultat sera donc optimiste, sans doute meilleur que celui de la validation, qui prend des matchs entiers. Pour mesurer le modèle sur des matchs jamais vus, s'en tenir à la validation, ou mettre `TEST = 'singapour_2026'`.
 
 ---
 
