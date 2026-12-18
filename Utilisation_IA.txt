@@ -2,6 +2,7 @@ Voici, partie par partie, la répartition entre le travail du groupe et l'usage 
 
 1. Scripts R
 - Les deux scripts R d'origine du dépôt GitHub (Random Forest et réseau de neurones avec neuralnet) ont été rédigés sans IA.
+- L'IA a ensuite aidé à corriger des bugs (fuites de données entre entraînement et test, chemins d'accès vers les données).
 2. Pipeline d'extraction des démos CS2 (Python / awpy)
 - Partiellement IA
 - La piste technique, la logique d'extraction des fichiers .dem et une partie du code Python ont été conçues et écrites par le groupe.
@@ -19,3 +20,7 @@ Voici, partie par partie, la répartition entre le travail du groupe et l'usage 
 5. Gestion Git
 - Assistée par IA
 - Une partie du groupe sait utiliser Git, mais l'exécution des commandes courantes (commits, push, gestion des branches) et la rédaction rapide des messages de commit ont souvent été déléguées à l'IA.
+
+6. Documents du rendu (interpretation.pdf, donnees.pdf)
+- Assistés par IA
+- L'IA a aidé à la rédaction et à la mise en forme de ces documents, écrits en Markdown à partir de nos résultats puis exportés en PDF.

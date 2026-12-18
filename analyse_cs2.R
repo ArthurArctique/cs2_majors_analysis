@@ -229,3 +229,14 @@ print(head(sort(rf_vainqueur$variable.importance, decreasing = TRUE), 10))
 
 cat("\n=== Importance des variables : Site ===\n")
 print(head(sort(rf_site$variable.importance, decreasing = TRUE), 10))
+
+#### Partie ACP ####
+
+library(ade4)
+
+cs2_acp <- cs2_anonymous %>% select(where(is.numeric), -T_gagne, -avant_pose) %>% na.omit()
+acp <- dudi.pca(cs2_acp, scannf = FALSE, nf = 3)
+inertie_pct <- 100 * acp$eig / sum(acp$eig)
+print(inertie_pct[1:3])
+print(cumsum(inertie_pct)[1:3])
+barplot(inertie_pct[1:10], names.arg = 1:10, xlab = "Dimension", ylab = "Variance expliquée (%)")
