@@ -1,8 +1,4 @@
-#### ST1.2 2026-2027 ####
-# Script R du projet de ST1.2, UE gérée par le Pr.Yann Le Cunff
 # Auteurs : Malek Bennabi, Alexis Le Dain, Arthur Le Dévéhat, Hugo Lefrançois
-# Date : 17/12/2026
-########################
 
 #### Liste des librairies installées ####
 
@@ -88,12 +84,6 @@ neural_net_cs2 <- neuralnet(
 # Tout ça en ligne de commande
 
 #### Partie Random Forest ####
-
-#### ST1.2 2026-2027 - Modèle Random Forest (ranger) ####
-# Projet ST1.2, UE gérée par le Pr. Yann Le Cunff
-# Auteurs : Malek Bennabi, Alexis Le Dain, Arthur Le Dévéhat, Hugo Lefrançois
-# Date : 18/12/2026
-#########################################################
 
 #### 1. Chargement des librairies ####
 
