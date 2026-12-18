@@ -115,7 +115,7 @@ cs2_matches <- lapply(match_cs2_file_parquet, read_parquet) %>%
 #### 3. Anonymisation et nettoyage des colonnes ####
 
 cs2_names <- cs2_matches[, c(1:2, 7:10)]
-cs2_anonymous <- cs2_matches[, -c(1:2, 7:10)]
+cs2_anonymous <- cs2_matches[, -c(2, 7:10)]
 
 # Identification et suppression des colonnes binaires / listes (non supportées par ranger)
 cols_binaires <- names(cs2_anonymous)[sapply(cs2_anonymous, function(x) {
@@ -146,38 +146,33 @@ print(table(cs2_anonymous$site, useNA = "ifany"))
 
 # Dataset pour prédire 'vainqueur' (sans 'site' qui contient souvent des NA)
 cs2_vainqueur <- cs2_anonymous %>%
-  select(-any_of("site")) %>%
+  select(-any_of(c("site", "T_gagne", "avant_pose"))) %>%
   na.omit() %>%
   mutate(vainqueur = droplevels(as.factor(vainqueur)))
 
 # Dataset pour prédire 'site' (sans 'vainqueur' pour éviter la fuite de données)
 cs2_site <- cs2_anonymous %>%
-  select(-any_of("vainqueur")) %>%
+  filter(avant_pose == 1) %>%
+  select(-any_of(c("vainqueur", "T_gagne", "avant_pose"))) %>%
   na.omit() %>%
   mutate(site = droplevels(as.factor(site)))
 
 #### 5. Découpage Train / Test (75% / 25%) ####
 
 set.seed(2026)
+matchs_train <- sample(
+  unique(cs2_matches$match),
+  size = floor(0.75 * length(unique(cs2_matches$match))),
+  replace = FALSE
+)
 
 # --- Modèle Vainqueur ---
-# (Pour les intervalles 5s, remplacez par un split sur unique(cs2_matches$match_id))
-ids_train_v <- sample(
-  seq_len(nrow(cs2_vainqueur)),
-  size = floor(0.75 * nrow(cs2_vainqueur)),
-  replace = FALSE
-)
-train_v <- cs2_vainqueur[ids_train_v, ]
-test_v  <- cs2_vainqueur[-ids_train_v, ]
+train_v <- cs2_vainqueur %>% filter(match %in% matchs_train) %>% select(-match)
+test_v  <- cs2_vainqueur %>% filter(!(match %in% matchs_train)) %>% select(-match)
 
 # --- Modèle Site ---
-ids_train_s <- sample(
-  seq_len(nrow(cs2_site)),
-  size = floor(0.75 * nrow(cs2_site)),
-  replace = FALSE
-)
-train_s <- cs2_site[ids_train_s, ]
-test_s  <- cs2_site[-ids_train_s, ]
+train_s <- cs2_site %>% filter(match %in% matchs_train) %>% select(-match)
+test_s  <- cs2_site %>% filter(!(match %in% matchs_train)) %>% select(-match)
 
 #### 6. Entraînement des deux Random Forests ####
 
