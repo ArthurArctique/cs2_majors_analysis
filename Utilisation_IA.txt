@@ -1,0 +1,21 @@
+Voici, partie par partie, la répartition entre le travail du groupe et l'usage d'outils d'IA (Claude Opus 5.5 / Gemini Hydrogen, Neon, Carbon).
+
+1. Scripts R
+- Les deux scripts R d'origine du dépôt GitHub (Random Forest et réseau de neurones avec neuralnet) ont été rédigés sans IA.
+2. Pipeline d'extraction des démos CS2 (Python / awpy)
+- Partiellement IA
+- La piste technique, la logique d'extraction des fichiers .dem et une partie du code Python ont été conçues et écrites par le groupe.
+- Une autre partie du code de la pipeline (automatisation, structuration et nettoyage) a été écrite avec l'aide de l'IA.
+
+3. Conception des variables
+- Sur le jeu de données "une ligne = un round", 23 variables recodées viennent directement de nos idées (45 colonnes en séparant T et CT), et 5 variables ont été suggérées par l'IA à qui on avait demandé d'autres pistes pour rajouter des paramètres.
+- Ensuite, pour les données temporelles (toutes les 5 s) où l'on prenait toutes les variables, on n'a pas utilisé ces variables recodées.
+
+4. Notebooks Python en bonus (bonus_python/, modèle séquentiel GRU)
+- Code généré par IA, pilotage humain
+- Le code PyTorch/Polars des notebooks est généré par IA.
+- Les bases théoriques et techniques étaient connues en amont (fonctionnement général de l'entraînement en Python, fonctions de perte, optimiseur AdamW, etc.), mais le modèle GRU lui-même n'était pas connu avant le projet : l'IA a servi à le comprendre, à l'implémenter et à trouver beaucoup plus rapidement des hyperparamètres.
+
+5. Gestion Git
+- Assistée par IA
+- Une partie du groupe sait utiliser Git, mais l'exécution des commandes courantes (commits, push, gestion des branches) et la rédaction rapide des messages de commit ont souvent été déléguées à l'IA.
