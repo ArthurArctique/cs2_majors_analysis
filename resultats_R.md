@@ -71,6 +71,30 @@ Les 10 variables les plus utilisées (importance d'impureté) :
 
 Le script [`neural_net_temporel.R`](neural_net_temporel.R) (package `neuralnet`) n'a jamais tourné jusqu'au bout : trop lourd pour nos ordinateurs (129 504 lignes et 126 colonnes après l'encodage). Il n'a donc pas de résultat.
 
+### L'ACP : pas concluante
+
+On a aussi testé une analyse en composantes principales (ACP, avec `dudi.pca` du package ade4) pour résumer les données en quelques dimensions : ACP normée sur les 96 variables numériques et les 174 370 lignes complètes. Les tests n'ont pas été concluants : les premières dimensions expliquent trop peu de variance.
+
+![Variance expliquée par les 10 premières dimensions de l'ACP](resultats_R/acp_variance.png)
+
+- Les deux premières dimensions n'expliquent que 29,2 % de la variance, les trois premières 34,7 %. Un graphique en 2 ou 3 dimensions perd donc les deux tiers de l'information.
+- Il faut 7 dimensions pour expliquer la moitié de la variance et 29 pour en expliquer 80 %. 20 valeurs propres sur 96 dépassent 1.
+- Les trois premiers axes ont pourtant un sens, et on y retrouve ce que la forêt utilise : le 1er suit l'avancement du round (joueurs en vie et points de vie d'un côté, dégâts et kills cumulés de l'autre), le 2e le rapport de matériel entre T et CT, le 3e le choix entre A et B.
+
+L'information est éparpillée entre beaucoup de variables : la forêt reçoit donc toutes les variables plutôt que quelques dimensions de l'ACP. Le code est dans la partie ACP d'`analyse_cs2.R`, sur la branche `rendu`.
+
+### La normalisation
+
+Les variables n'ont pas la même unité : l'argent varie de plusieurs milliers de dollars (écart-type proche de 10 000 $), un nombre de kills de quelques unités, un indice entre -1 et 1. Chaque étape le gère à sa façon.
+
+| Où | Ce qui est fait | Pourquoi |
+|---|---|---|
+| Variables de la pipeline | rapports en logarithme (`avantage_materiel`, `log_ratio_equip`), indices entre -1 et 1 (`orientation_T`, `indice_attaque_A`), distances en secondes de trajet | comparer T et CT, ou A et B, quels que soient le budget et la carte |
+| ACP | normée : `dudi.pca` centre et réduit chaque variable (son réglage par défaut) | sans elle, la 1re dimension (34 % de la variance) n'est que l'argent et l'équipement des CT |
+| Forêt aléatoire | rien | un arbre coupe sur des seuils : changer l'échelle d'une variable ne change pas ses coupures |
+| GRU (section 9 du README) | une case vide prend la médiane de sa colonne, puis chaque colonne devient (valeur - moyenne) / écart-type, calculés sur les rounds d'entraînement | un réseau de neurones apprend mal sur des échelles si différentes |
+| Réseau de neurones R | rien : la recette ne fait que l'encodage one-hot | il aurait fallu centrer et réduire les variables (`step_normalize()`) |
+
 ### Refaire le calcul
 
 Lancer `Random_forest.R` depuis la racine du dépôt : il lit les fichiers `.parquet` de `temporel/sortie/5s/par_match/` (fabriqués par la branche `pipeline`, Git ne les suit pas), ou d'un dossier `par_match/` posé à côté du script. Il faut R avec arrow, dplyr et ranger : 2 min 30 environ.
