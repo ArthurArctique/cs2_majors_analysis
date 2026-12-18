@@ -298,32 +298,32 @@ Toutes les 5 secondes d'un round, on prédit deux choses :
 
 | Bonnes réponses, sur 8 172 rounds | GRU | Sans modèle |
 |---|---|---|
-| Qui gagne, à chaque ligne | **74,8 %** | 72,9 % : le camp qui a le plus de joueurs en vie gagne ; à nombre égal, le mieux équipé |
-| Où la bombe sera posée, avant la pose | **60,8 %** | 48,6 % : toujours « pas de pose » |
+| Qui gagne, à chaque ligne | **74,5 %** | 72,9 % : le camp qui a le plus de joueurs en vie gagne ; à nombre égal, le mieux équipé |
+| Où la bombe sera posée, avant la pose | **60,7 %** | 48,6 % : toujours « pas de pose » |
 
-- **Pour le vainqueur, compter les joueurs en vie suffit presque.** Le GRU ne fait que 2 points de mieux que cette règle.
+- **Pour le vainqueur, compter les joueurs en vie suffit presque.** Le GRU ne fait même pas 2 points de mieux que cette règle.
 - **Pour le site, le GRU gagne 12 points.** Il lit où sont les joueurs.
 
 ![Bonnes réponses selon la seconde du round](resultats_python/figures/par_seconde.png)
 
-*À chaque seconde, la part de bonnes réponses sur les rounds qui durent jusque-là (au moins 200). Les courbes viennent des prédictions sauvegardées de la campagne, qui mélangent 4 réseaux ; un GRU seul fait 0,2 point de moins sur le vainqueur et 0,5 de moins sur le site.*
+*À chaque seconde, la part de bonnes réponses sur les rounds qui durent jusque-là (au moins 200). C'est la figure du notebook.*
 
 | | 0 s | 30 s | 60 s | 90 s | 120 s |
 |---|---|---|---|---|---|
-| Qui gagne : modèle | 63,5 % | 70,8 % | 77,8 % | 84,3 % | 92,2 % |
+| Qui gagne : modèle | 63,6 % | 70,2 % | 77,1 % | 84,0 % | 91,7 % |
 | Qui gagne : sans modèle | 62,7 % | 69,0 % | 75,2 % | 81,9 % | 86,4 % |
-| Site : modèle | 47,8 % | 59,4 % | 67,2 % | 76,3 % | |
+| Site : modèle | 47,6 % | 58,3 % | 65,7 % | 75,5 % | |
 | Site : sans modèle | 47,2 % | 47,0 % | 48,8 % | 52,7 % | |
 
 À 120 s, la bombe est toujours posée : sans pose, un round s'arrête à 1 min 55.
 
 ### Avant le round, l'équipement dit presque tout
 
-À 0 s, avant le premier contact, le modèle trouve le vainqueur dans 63,5 % des rounds, et la règle « le mieux équipé gagne » dans 62,7 %. Le modèle qui ne voit qu'une ligne par round (dossier `modeles_rounds` de la branche `modele_Python`) ne fait pas mieux : 63,2 %, contre 63,3 % pour le modèle à 0 s, sur les 6 591 rounds que les deux ont en commun.
+À 0 s, avant le premier contact, le modèle trouve le vainqueur dans 63,6 % des rounds, et la règle « le mieux équipé gagne » dans 62,7 %. Le modèle qui ne voit qu'une ligne par round (dossier `modeles_rounds` de la branche `modele_Python`) ne fait pas mieux : sur les 6 591 rounds que les deux ont en commun, il trouve 63,2 %, contre 63,3 % pour les réseaux de la campagne à 0 s.
 
 ### Ce qui compte dans les données
 
-On donne au modèle les familles de colonnes une à une. Mesure faite avec le meilleur réseau de la campagne, un Transformer, en validation croisée sur 5 paquets de matchs.
+On donne au modèle les familles de colonnes une à une. Mesure faite avec le Transformer arrivé en tête du premier tour de la campagne, en validation croisée sur 5 paquets de matchs.
 
 | Ce que voit le modèle | Colonnes | Qui gagne | Site |
 |---|---|---|---|
@@ -342,15 +342,19 @@ La campagne du 18 décembre a entraîné 266 réseaux : des GRU, des LSTM et des
 
 ### Refaire le calcul
 
-Ouvrir [`resultats_python.ipynb`](resultats_python/resultats_python.ipynb) et tout lancer : environ une minute sur la carte graphique. Il faut :
+Ouvrir [`resultats_python.ipynb`](resultats_python/resultats_python.ipynb) et tout lancer : moins d'une minute sur la carte graphique. Il faut :
 
 - le fichier `temporel/sortie/5s/csv/tous_les_matchs.parquet` à la racine du dépôt, fabriqué par la branche `pipeline` (Git ne le suit pas) ;
 - Python avec polars, numpy, scikit-learn, matplotlib et PyTorch.
 
-Le notebook entraîne chaque GRU pendant 8 époques ; la campagne l'arrêtait à sa meilleure époque. On attend donc les mêmes chiffres, à quelques dixièmes près.
+Le notebook entraîne chaque GRU pendant 8 époques et trouve 74,5 % sur le vainqueur et 60,7 % sur le site. La campagne, qui arrêtait chaque GRU à sa meilleure époque, trouvait 74,8 % et 60,8 %.
+
+### Le modèle sur Hugging Face
+
+La dernière cellule du notebook apprend un GRU sur les 8 172 rounds hors test et le range dans `resultats_python/modele/` (Git ne suit pas ce dossier). Ce GRU est sur Hugging Face : [ArthurArctique/cs2_majors_gru](https://huggingface.co/ArthurArctique/cs2_majors_gru). On y trouve ses poids, la médiane, la moyenne et l'écart-type de ses 124 colonnes, ses réglages, et le code pour s'en servir sur un round.
 
 ### À savoir
 
 - Les pourcentages comptent des lignes : un round long pèse plus qu'un round court.
 - Le test (20 % des rounds) n'a pas encore servi. Ses rounds sont tirés au hasard, donc leurs matchs sont aussi dans l'entraînement : son score sera un peu optimiste.
-- Les chiffres de ce README viennent de la campagne du 18 décembre, lancée avec `gru_temporel/gru.ipynb` sur la branche `modele_Python`.
+- « Le résultat » vient du notebook. Les autres chiffres viennent de la campagne du 18 décembre, lancée avec `gru_temporel/gru.ipynb` sur la branche `modele_Python`.
