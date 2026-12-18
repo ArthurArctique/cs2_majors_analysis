@@ -83,10 +83,6 @@ neural_net_cs2 <- neuralnet(
   linear.output = FALSE
 )
 
-# Faire une branche "Modèle R" sur le github, et y mettre le script R
-# Attention : IL ne faur surtout pas que les données soient dans le github
-# Tout ça en ligne de commande
-
 #### Partie Random Forest ####
 
 #### 1. Chargement des librairies ####
