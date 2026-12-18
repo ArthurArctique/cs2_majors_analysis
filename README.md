@@ -353,6 +353,8 @@ Le notebook entraîne chaque GRU pendant 8 époques et trouve 74,5 % sur le vain
 
 La dernière cellule du notebook apprend un GRU sur les 8 172 rounds hors test et le range dans `resultats_python/modele/` (Git ne suit pas ce dossier). Ce GRU est sur Hugging Face : [ArthurArctique/cs2_majors_gru](https://huggingface.co/ArthurArctique/cs2_majors_gru). On y trouve ses poids, la médiane, la moyenne et l'écart-type de ses 124 colonnes, ses réglages, et le code pour s'en servir sur un round.
 
+Pour l'appliquer à d'autres fichiers, ouvrir [`inference.ipynb`](resultats_python/inference.ipynb). On lui donne un fichier, un dossier ou un motif, en `.parquet` ou en `.csv`, avec une ligne toutes les 5 s et les colonnes de la pipeline : les fichiers `par_match/` du jeu de Malek conviennent. Il charge le GRU depuis Hugging Face et range ses prédictions dans `resultats_python/predictions/` : pour chaque ligne, la probabilité que les T gagnent et celle de chaque site.
+
 ### À savoir
 
 - Les pourcentages comptent des lignes : un round long pèse plus qu'un round court.

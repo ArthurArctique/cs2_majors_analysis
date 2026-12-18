@@ -13,3 +13,4 @@ tous_les_rounds.csv
 __pycache__/
 .ipynb_checkpoints/
 resultats_python/modele/
+resultats_python/predictions/
