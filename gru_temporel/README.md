@@ -7,7 +7,7 @@ Dans ce dossier :
 - ce README : le GRU expliqué, de ses calculs aux pièges à éviter ;
 - [gru.ipynb](gru.ipynb) : le GRU prêt à lancer. On n'y modifie que la cellule des réglages, normalisation comprise, puis on exécute tout.
 
-Les données temporelles, une ligne toutes les 5 s, viennent de la branche `pipeline` : cinq Majors pour apprendre (8 407 rounds : 7 470 pour `train`, 937 pour la validation, soit 20 matchs) et Singapour 2026 pour le test (1 808 rounds). Le notebook lit `temporel/sortie/5s/csv/tous_les_matchs.parquet`, à la racine du dépôt. Git ne suit pas ce fichier : il reste dans le dossier quand on change de branche.
+Les données temporelles, une ligne toutes les 5 s, viennent de la branche `pipeline` : 10 215 rounds, des six Majors. Le test en garde 20 %, tirés au hasard avec la graine 42 ; la validation prend 20 matchs dans le reste, et `train` tout ce qui reste. Le notebook lit `temporel/sortie/5s/csv/tous_les_matchs.parquet`, à la racine du dépôt. Git ne suit pas ce fichier : il reste dans le dossier quand on change de branche.
 
 ## Le GRU : suivre un round ligne par ligne
 
@@ -41,7 +41,7 @@ flowchart TB
 - les cases vides prennent la moyenne de leur colonne ;
 - chaque colonne est standardisée, (valeur − moyenne) / écart-type, pour que les dollars ne pèsent pas plus que les joueurs en vie.
 
-Les moyennes et les écarts-types se calculent sur `train` seulement. Dans nos données, la carte Cache n'est jouée qu'à Singapour : sa colonne, toujours à 0 dans `train`, est retirée.
+Les moyennes et les écarts-types se calculent sur `train` seulement. Une colonne constante dans `train` est retirée.
 
 **Jamais en entrée** : les réponses (`vainqueur`, `T_gagne`, `site`), `avant_pose` et les repères (match, équipes, numéro du round…).
 
@@ -190,7 +190,7 @@ C'est la perte habituelle en classification, et celle de la régression logistiq
 | **MSE** | les probabilités | Se lit facilement | Corrige mal les grosses erreurs |
 | **MSE** | les scores, sans sigmoïde ni softmax | N'a plus ce défaut. C'est ce que fait `neuralnet` par défaut au TP 6 | Les sorties ne sont plus des probabilités : −0,1 ou 1,2 sont possibles |
 
-**Conseil** : entraîner avec la cross-entropy, et garder la MSE sur les probabilités (*score de Brier*) pour mesurer le résultat sur `test`.
+**Choix retenu** : entraîner avec la MSE sur les probabilités (*score de Brier*). Le notebook mesure aussi la cross-entropy sur la validation.
 
 Entraîner aussi une version avec la MSE ferait une bonne comparaison dans le rapport, car seule la perte change. Hui et Belkin (2020) trouvent la MSE aussi bonne, ou meilleure, sur beaucoup de jeux de données, mais sans softmax : avec lui, elle apprend moins bien.
 
@@ -257,7 +257,6 @@ Ne pas confondre :
 | | Vainqueur | Site |
 |---|---|---|
 | Réponse toute faite | Toujours CT | Toujours « pas de pose » |
-| Bonnes réponses | 53,7 % | 48,0 % |
 | MSE en donnant les fréquences de `train` | 0,25 | 0,63 |
 
 - **Donner les résultats par seconde.** Plus le round avance, plus le vainqueur est facile à prédire. Une règle sans aucun modèle, « le camp qui a le plus de joueurs en vie gagne » (CT en cas d'égalité), a déjà raison dans 54 % des cas à 0 s, 64 % à 30 s, 73 % à 60 s et 80 % à 90 s. C'est elle qu'il faut battre.
@@ -282,7 +281,7 @@ Le notebook garde les poids de la meilleure époque, mesure les deux pertes sur 
 
 Avec `PERTE = 'MSE'`, il calcule la MSE sur les probabilités, comme dans la partie 4. `nn.MSELoss()` donnerait le même résultat pour le vainqueur, mais diviserait par 3 la perte du site.
 
-`defaite_vs_eco_*` et `awper_comp_*` viennent des autres matchs. Pour que ceux de `test` n'y servent pas, refaire l'export temporel avec `--test singapour_2026` avant d'évaluer le test : rien n'est recalculé, seuls les fichiers finaux sont refaits.
+`defaite_vs_eco_*` et `awper_comp_*` viennent des autres matchs des équipes. Avec un test tiré au hasard, les matchs des rounds de test y servent aussi : comparer avec `RETIRER` = ces quatre colonnes pour voir ce que cela change. Avec `TEST = 'singapour_2026'`, refaire plutôt l'export temporel avec `--test singapour_2026`.
 
 ---
 
