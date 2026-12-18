@@ -13,7 +13,7 @@ Contenu du dossier :
 - donnees.pdf : comment les données ont été obtenues, des démos HLTV aux pipelines.
 - Utilisation_IA.txt : la part du travail faite avec ou sans IA.
 - par_match/ : les données lues par analyse_cs2.R, une ligne toutes les 5 secondes, un fichier par match.
-- un_round_une_ligne/tous_les_rounds.csv : les mêmes matchs avec une ligne par round.
+- un_round_une_ligne/ : les mêmes matchs avec une ligne par round (tous_les_rounds.parquet, le même en .csv, et VARIABLES.md qui explique les colonnes).
 - bonus_python/ : les notebooks Python du modèle GRU (bonus).
 
 Le contexte du jeu (règles, économie, Majors), utile pour comprendre les données, est expliqué si besoin dans le README du dépôt GitHub.
